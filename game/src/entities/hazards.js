@@ -1,0 +1,164 @@
+// Roaring Thanksgiving Ovens (cyclic heat-blast zones), sweeping/spinning/thrown Carving Knives,
+// Corn & Cranberry pickups, and fluttering feather/ember particle effects.
+
+export class HazardManager {
+  constructor() {
+    this.ovens = [];
+    this.knives = [];
+    this.pickups = [];
+    this.particles = [];
+    this.nearMissCooldown = 0;
+  }
+
+  loadStage(stage) {
+    this.ovens = stage.ovens.map((o) => ({
+      ...o,
+      blastState: 'idle', // idle | warn | fire
+      blastIntensity: 0,
+    }));
+    this.knives = stage.knives.map((k) => ({
+      ...k,
+      cx: k.x,
+      cy: k.y,
+      rot: 0,
+    }));
+    this.pickups = stage.pickups.map((p) => ({
+      ...p,
+      collected: false,
+    }));
+    this.particles = [];
+    this.nearMissCooldown = 0;
+  }
+
+  spawnFeathers(x, y, count = 8) {
+    const palette = ['#d45722', '#ffbe3d', '#8c3b19', '#f7e6c4', '#c92a2a'];
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 60 + Math.random() * 190;
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 65,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 9,
+        size: 6 + Math.random() * 7,
+        color: palette[i % palette.length],
+        kind: 'feather',
+        age: 0,
+        maxAge: 0.75 + Math.random() * 0.45,
+      });
+    }
+  }
+
+  spawnEmber(x, y, dirY) {
+    this.particles.push({
+      x: x + (Math.random() - 0.5) * 58,
+      y,
+      vx: (Math.random() - 0.5) * 45,
+      vy: dirY * (140 + Math.random() * 140),
+      rot: 0,
+      vrot: 0,
+      size: 3 + Math.random() * 4,
+      color: Math.random() > 0.4 ? '#ffbe3d' : '#ff4d24',
+      kind: 'ember',
+      age: 0,
+      maxAge: 0.55 + Math.random() * 0.3,
+    });
+  }
+
+  update(dt, time, turkey, sfx, callbacks) {
+    if (this.nearMissCooldown > 0) this.nearMissCooldown = Math.max(0, this.nearMissCooldown - dt);
+
+    // 1. Update Roaring Ovens (cyclic idle -> preheat warning -> 425F flame jet!)
+    for (const oven of this.ovens) {
+      const t = ((time + oven.phase) % oven.cycle) / oven.cycle;
+      if (t < 0.44) {
+        oven.blastState = 'idle';
+        oven.blastIntensity = 0;
+      } else if (t < 0.64) {
+        oven.blastState = 'warn';
+        oven.blastIntensity = (t - 0.44) / 0.2;
+      } else {
+        oven.blastState = 'fire';
+        oven.blastIntensity = 1.0;
+        if (Math.random() < 0.42) {
+          this.spawnEmber(oven.x, oven.y + (oven.dir === 'down' ? 30 : -30), oven.dir === 'down' ? 1 : -1);
+        }
+      }
+
+      if (oven.blastState === 'fire' && !turkey.hiddenIn) {
+        const inX = Math.abs(turkey.x - oven.x) < 48;
+        const inY = oven.dir === 'down'
+          ? (turkey.y > oven.y + 18 && turkey.y < oven.y + 235)
+          : (turkey.y < oven.y - 18 && turkey.y > oven.y - 235);
+        if (inX && inY) {
+          if (turkey.takeHit('SCORCHED BY THE 425°F ROASTING OVEN', sfx, (x, y, c) => this.spawnFeathers(x, y, c))) {
+            callbacks.onHit?.('ROASTING OVEN');
+          }
+        }
+      }
+    }
+
+    // 2. Update Sweeping, Spinning & Thrown Carving Knives
+    for (const k of this.knives) {
+      if (k.mode === 'sweep') {
+        k.cx = k.x;
+        k.cy = k.y + Math.sin(time * k.speed + k.phase) * k.ampY;
+        k.rot = Math.cos(time * k.speed + k.phase) * 0.45 + (Math.cos(time * k.speed + k.phase) >= 0 ? Math.PI * 0.5 : -Math.PI * 0.5);
+      } else if (k.mode === 'spin') {
+        const ang = time * k.speed + k.phase;
+        k.cx = k.x + Math.cos(ang) * k.radius;
+        k.cy = k.y + Math.sin(ang) * k.radius;
+        k.rot = ang + Math.PI * 0.5;
+      } else if (k.mode === 'throw') {
+        const prog = ((time * k.speed * 0.45 + k.phase) % 1);
+        k.cx = k.x + (1 - prog) * k.spanX - k.spanX * 0.5;
+        k.cy = k.y + Math.sin(prog * Math.PI * 2) * 85;
+        k.rot = time * 11;
+      }
+
+      const dist = Math.hypot(turkey.x - k.cx, turkey.y - k.cy);
+      // Jumping > 34px clears the carving knife cleanly and awards a NEAR-MISS combo bonus!
+      if (!turkey.hiddenIn && dist < 34) {
+        if (turkey.z < 30 && turkey.dashTimer <= 0) {
+          if (turkey.takeHit('CLIPPED BY A FLYING CARVING KNIFE', sfx, (x, y, c) => this.spawnFeathers(x, y, c))) {
+            callbacks.onHit?.('CARVING KNIFE');
+          }
+        } else if (this.nearMissCooldown <= 0) {
+          this.nearMissCooldown = 0.7;
+          callbacks.onNearMiss?.(k.cx, k.cy);
+        }
+      }
+    }
+
+    // 3. Collect Corn Cobs (+150 pts) & Golden Cranberries (+300 pts + Speed Boost)
+    for (const p of this.pickups) {
+      if (p.collected) continue;
+      if (Math.hypot(turkey.x - p.x, turkey.y - p.y) < 38) {
+        p.collected = true;
+        if (p.kind === 'cranberry') {
+          turkey.speedBoostTimer = 3.2;
+          turkey.dashStamina = 1.0;
+          turkey.emote = 'CRANBERRY ZOOM!';
+          turkey.emoteTimer = 1.0;
+        }
+        if (sfx) sfx.playPickup(p.kind === 'cranberry');
+        callbacks.onPickup?.(p);
+      }
+    }
+
+    // 4. Particles
+    for (const pt of this.particles) {
+      pt.age += dt;
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      if (pt.kind === 'feather') {
+        pt.vy += 120 * dt;
+        pt.vx *= Math.exp(-dt * 2.5);
+        pt.rot += pt.vrot * dt;
+      }
+    }
+    this.particles = this.particles.filter((p) => p.age < p.maxAge);
+  }
+}
