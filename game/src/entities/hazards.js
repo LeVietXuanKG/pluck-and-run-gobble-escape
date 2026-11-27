@@ -67,6 +67,27 @@ export class HazardManager {
     });
   }
 
+  spawnCelebration(x, y, count = 24) {
+    const palette = ['#52e087', '#ffbe3d', '#ff6b4a', '#fff6dc', '#72d4ff'];
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2 + 0.2;
+      const dist = 28 + (i % 5) * 19;
+      this.particles.push({
+        x: x + Math.cos(ang) * dist,
+        y: y + Math.sin(ang) * dist * 0.72,
+        vx: Math.cos(ang) * 95,
+        vy: Math.sin(ang) * 75 - 50,
+        rot: i * 0.65,
+        vrot: 4.5,
+        size: 6 + (i % 3) * 2.5,
+        color: palette[i % palette.length],
+        kind: 'confetti',
+        age: 0.08,
+        maxAge: 1.4,
+      });
+    }
+  }
+
   update(dt, time, turkey, sfx, callbacks) {
     if (this.nearMissCooldown > 0) this.nearMissCooldown = Math.max(0, this.nearMissCooldown - dt);
 

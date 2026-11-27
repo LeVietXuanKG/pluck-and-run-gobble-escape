@@ -12,7 +12,7 @@ export class ScoreHud {
     this.bannerEl = document.getElementById('status-banner');
   }
 
-  update({ stage, turkey, farmers, score, combo, bannerText, bannerKind, mode }) {
+  update({ stage, turkey, farmers, score, combo, bannerText, bannerKind, mode, endOutcome }) {
     this.stageEl.textContent = `${stage.code} · ${stage.name.toUpperCase()}`;
 
     // Render crisp heart lives
@@ -24,7 +24,9 @@ export class ScoreHud {
     }
     this.heartsEl.innerHTML = heartsHtml;
 
-    const frac = Math.max(0, Math.min(1, (turkey.x - stage.spawn.x) / (stage.length - stage.spawn.x - 50)));
+    const frac = (mode === 'END' && endOutcome === 'escaped')
+      ? 1
+      : Math.max(0, Math.min(1, (turkey.x - stage.spawn.x) / (stage.length - stage.spawn.x - 50)));
     const meters = Math.round(frac * stage.distanceMeters);
     this.distValEl.textContent = `${meters} / ${stage.distanceMeters}m`;
     this.distFillEl.style.width = `${(frac * 100).toFixed(1)}%`;

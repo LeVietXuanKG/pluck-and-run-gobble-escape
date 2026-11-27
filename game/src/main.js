@@ -6,6 +6,7 @@ import { FarmerAI } from './entities/farmer.js';
 import { HazardManager } from './entities/hazards.js';
 import { AutumnSceneRenderer } from './render/art-scene.js';
 import { drawFarmerVisionCone, drawTurkey, drawFarmer, drawCarvingKnife, drawParticles } from './render/characters.js';
+import { drawKitchenAtmosphere, drawFarmyardAtmosphere, drawBarnAtmosphere } from './render/lighting.js';
 import { ScoreHud } from './hud/score-hud.js';
 import { BarnyardSfx } from './audio/barnyard-sfx.js';
 
@@ -206,6 +207,8 @@ class GobbleEscapeGame {
     this.endOutcome = outcome;
     if (outcome === 'escaped') {
       this.score += 1000 + this.turkey.lives * 300;
+      for (const f of this.farmers) f.defeated = true;
+      this.hazards.spawnCelebration(this.turkey.x, this.turkey.y - this.turkey.z, 26);
       this.sfx.playVictory();
     }
     if (this.score > this.bestScore) {
@@ -235,7 +238,9 @@ class GobbleEscapeGame {
       ? `Barnaby vaulted clear past Farmer Jed, roaring 425°F ovens, and spinning carving knives to reach the ${this.stage.exitLabel}!`
       : `${reason || 'Farmer Jed cornered Barnaby before the exit!'}. Use [E] to hide in haystacks or crates, [SPACE] to leap over knives, and [SHIFT] to feather-dash past danger.`;
 
-    const distFrac = Math.min(1, (this.turkey.x - this.stage.spawn.x) / (this.stage.length - this.stage.spawn.x - 50));
+    const distFrac = escaped
+      ? 1
+      : Math.min(1, (this.turkey.x - this.stage.spawn.x) / (this.stage.length - this.stage.spawn.x - 50));
     const meters = Math.round(distFrac * this.stage.distanceMeters);
     const stats = [
       { k: 'FINAL SCORE', v: this.score.toLocaleString('en-US'), cls: 'gold' },
@@ -348,22 +353,23 @@ class GobbleEscapeGame {
       this.nearMisses = 9;
       this.stageTime = 41.8;
       this.simTime = 41.8;
-      this.turkey.x = 3355;
-      this.turkey.y = 360;
-      this.turkey.z = 52;
+      this.turkey.x = 3305;
+      this.turkey.y = 415;
+      this.turkey.z = 44;
       this.turkey.facing = 1;
       this.turkey.emote = 'FREE AT LAST!';
       this.turkey.emoteTimer = 2.0;
       this.farmers[2].x = 3075;
-      this.farmers[2].y = 395;
+      this.farmers[2].y = 408;
       this.farmers[2].state = 'CHASE';
+      this.farmers[2].defeated = true;
       this.farmers[2].shout = 'NOOO! MY DINNER!';
-      this.farmers[2].angle = -0.05;
+      this.farmers[2].angle = -0.04;
       this.hazards.ovens[4].blastState = 'fire';
-      this.hazards.knives[5].cx = 3215;
-      this.hazards.knives[5].cy = 445;
+      this.hazards.knives[5].cx = 3212;
+      this.hazards.knives[5].cy = 486;
       this.hazards.knives[5].rot = -0.45;
-      this.hazards.spawnFeathers(3285, 345, 18);
+      this.hazards.spawnFeathers(3245, 392, 16);
       this.camX = Math.max(0, this.stage.length - 1280);
       this.finishRun('escaped');
       this.shotFrozen = true;
@@ -459,6 +465,7 @@ class GobbleEscapeGame {
       bannerText: this.toastText,
       bannerKind: this.toastKind,
       mode: this.mode,
+      endOutcome: this.endOutcome,
     });
 
     requestAnimationFrame((nextTs) => this.loop(nextTs));
@@ -505,6 +512,15 @@ class GobbleEscapeGame {
     // 3. Drifting autumn maple leaves in foreground (barnyard & title)
     if (this.stage.theme === 'farmyard' || this.mode === 'TITLE') {
       this.scene.drawFallingLeaves(ctx);
+    }
+
+    // 4. Atmospheric hearth firelight, golden-hour sunbeams, moonlit spill & vignette
+    if (this.stage.theme === 'kitchen') {
+      drawKitchenAtmosphere(ctx, this.stage, this.hazards.ovens, this.camX, worldViewW, WORLD_HEIGHT, this.simTime);
+    } else if (this.stage.theme === 'barn') {
+      drawBarnAtmosphere(ctx, this.stage, this.hazards.ovens, this.camX, worldViewW, WORLD_HEIGHT, this.simTime);
+    } else {
+      drawFarmyardAtmosphere(ctx, this.camX, worldViewW, WORLD_HEIGHT, this.simTime);
     }
 
     ctx.restore();
