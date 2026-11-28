@@ -4,6 +4,8 @@
 import { WORLD_HEIGHT } from '../levels/stages.js';
 import { hasClearLineOfSight } from '../systems/stealth-raycast.js';
 
+export const FARMER_STATES = ['PATROL', 'INVESTIGATE', 'SEARCH', 'CHASE'];
+
 export class FarmerAI {
   constructor(spec, speed, visionRange) {
     Object.assign(this, {

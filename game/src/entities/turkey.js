@@ -3,6 +3,8 @@
 
 import { WORLD_HEIGHT } from '../levels/stages.js';
 
+export const TURKEY_ABILITIES = ['run', 'flutterJump', 'featherDash', 'coverHide', 'acornLure'];
+
 export class TurkeyPlayer {
   constructor() { this.reset(140, 400); }
 
@@ -19,51 +21,27 @@ export class TurkeyPlayer {
 
   triggerJump(sfx, mods = null, spawnFeathers = null) {
     if (this.hiddenIn) this.hiddenIn = null;
-    if (this.z <= 4 || this.coyoteTimer > 0) {
-      this.vz = 485; this.wingFlap = 1; this.coyoteTimer = 0; this.jumpBufferTimer = 0;
-      this.airFlapsLeft = mods?.doubleJump ? 1 : 0;
-      sfx?.playFlap();
-      return true;
-    }
-    if (this.airFlapsLeft > 0) {
-      this.airFlapsLeft -= 1; this.vz = 420; this.wingFlap = 1; this.jumpBufferTimer = 0;
-      sfx?.playFlap();
-      spawnFeathers?.(this.x, this.y - this.z, 4);
-      return true;
-    }
-    this.jumpBufferTimer = 0.12;
-    return false;
+    if (this.z <= 4 || this.coyoteTimer > 0) { this.vz = 485; this.wingFlap = 1; this.coyoteTimer = 0; this.jumpBufferTimer = 0; this.airFlapsLeft = mods?.doubleJump ? 1 : 0; sfx?.playFlap(); return true; }
+    if (this.airFlapsLeft > 0) { this.airFlapsLeft--; this.vz = 420; this.wingFlap = 1; this.jumpBufferTimer = 0; sfx?.playFlap(); spawnFeathers?.(this.x, this.y - this.z, 4); return true; }
+    this.jumpBufferTimer = 0.12; return false;
   }
-
   triggerDash(sfx, spawnFeathers) {
-    if (this.dashStamina < 0.30 || this.dashTimer > 0) return false;
-    this.hiddenIn = null; this.dashStamina = Math.max(0, this.dashStamina - 0.34);
-    this.dashTimer = 0.25; this.invulnTimer = Math.max(this.invulnTimer, 0.25);
-    this.emote = 'GOBBLE!!'; this.emoteTimer = 0.78;
-    sfx?.playGobble(); spawnFeathers?.(this.x, this.y - this.z, 10);
-    return true;
+    if (this.dashStamina < 0.3 || this.dashTimer > 0) return false;
+    this.hiddenIn = null; this.dashStamina = Math.max(0, this.dashStamina - 0.34); this.dashTimer = 0.25; this.invulnTimer = Math.max(this.invulnTimer, 0.25);
+    this.emote = 'GOBBLE!!'; this.emoteTimer = 0.78; sfx?.playGobble(); spawnFeathers?.(this.x, this.y - this.z, 10); return true;
   }
-
-  toggleHide(hidingSpots, sfx) {
+  toggleHide(spots, sfx) {
     if (this.hiddenIn) { this.hiddenIn = null; this.emote = 'GO!'; this.emoteTimer = 0.5; return false; }
-    for (const spot of hidingSpots) {
-      if (Math.hypot(this.x - spot.x, this.y - spot.y) <= spot.r + 38) {
-        this.hiddenIn = spot; this.hideGraceTimer = 0.34; this.x = spot.x; this.y = spot.y + 4;
-        this.vx = 0; this.vy = 0; this.z = 0; this.emote = 'SHHH...'; this.emoteTimer = 1.2;
-        sfx?.playRustle();
-        return true;
-      }
+    for (const s of spots) if (Math.hypot(this.x - s.x, this.y - s.y) <= s.r + 38) {
+      this.hiddenIn = s; this.hideGraceTimer = 0.34; this.x = s.x; this.y = s.y + 4; this.vx = 0; this.vy = 0; this.z = 0;
+      this.emote = 'SHHH...'; this.emoteTimer = 1.2; sfx?.playRustle(); return true;
     }
     return false;
   }
-
   takeHit(reason, sfx, spawnFeathers) {
     if (this.invulnTimer > 0) return false;
-    this.hiddenIn = null; this.lives = Math.max(0, this.lives - 1);
-    this.invulnTimer = 1.65; this.vz = 325; this.vx = -this.facing * 185;
-    this.emote = 'SQUAWK!'; this.emoteTimer = 1.1; this.lastHitReason = reason;
-    sfx?.playHit(); spawnFeathers?.(this.x, this.y - this.z, 16);
-    return true;
+    this.hiddenIn = null; this.lives = Math.max(0, this.lives - 1); this.invulnTimer = 1.65; this.vz = 325; this.vx = -this.facing * 185;
+    this.emote = 'SQUAWK!'; this.emoteTimer = 1.1; this.lastHitReason = reason; sfx?.playHit(); spawnFeathers?.(this.x, this.y - this.z, 16); return true;
   }
 
   update(dt, input, stage, spawnFeathers, mods = null, sfx = null) {

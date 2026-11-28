@@ -1,55 +1,30 @@
-// Acorn Decoy Lure system ([Q]): Barnaby tosses a rattling golden acorn that emits acoustic ripples
-// (*CLACK!*) and lures patrolling or searching farmers away from tight chokepoints.
-
+// Acorn Decoy Lure ([Q]): tosses a rattling acorn (*CLACK!*) that lures farmers away.
 import { WORLD_HEIGHT } from '../levels/stages.js';
 
 export class AcornLureSystem {
-  constructor() { this.maxAcorns = 3; this.acornsLeft = 3; this.lures = []; }
+  constructor() { this.reset(); }
   reset(maxAcorns = 3) { this.maxAcorns = maxAcorns; this.acornsLeft = maxAcorns; this.lures = []; }
-
-  toss(turkey, stage, sfx) {
+  toss(t, stage, sfx) {
     if (this.acornsLeft <= 0) return false;
-    this.acornsLeft -= 1;
-    const dirX = Math.abs(turkey.vx) > 25 ? Math.sign(turkey.vx) : turkey.facing;
-    const dirY = Math.abs(turkey.vy) > 25 ? Math.sign(turkey.vy) * 0.55 : (turkey.y > 380 ? -0.45 : 0.45);
-    const mag = Math.hypot(dirX, dirY) || 1;
-    const targetX = Math.max(70, Math.min(stage.length - 85, turkey.x + (dirX / mag) * 175));
-    const targetY = Math.max(168, Math.min(WORLD_HEIGHT - 108, turkey.y + (dirY / mag) * 175));
-    this.lures.push({
-      startX: turkey.x, startY: turkey.y - turkey.z - 8, x: turkey.x, y: turkey.y, targetX, targetY,
-      flightTime: 0, flightDur: 0.34, landed: false, ringAge: 0, maxRingAge: 4.8, noiseRadius: 270, alertedFarmers: new Set(),
-    });
-    if (sfx) sfx.playFlap();
-    return true;
+    this.acornsLeft--;
+    const dx = Math.abs(t.vx) > 25 ? Math.sign(t.vx) : t.facing, dy = Math.abs(t.vy) > 25 ? Math.sign(t.vy) * 0.55 : (t.y > 380 ? -0.45 : 0.45), m = Math.hypot(dx, dy) || 1;
+    this.lures.push({ startX: t.x, startY: t.y - t.z - 8, x: t.x, y: t.y, targetX: Math.max(70, Math.min(stage.length - 85, t.x + (dx / m) * 175)), targetY: Math.max(168, Math.min(WORLD_HEIGHT - 108, t.y + (dy / m) * 175)), flightTime: 0, flightDur: 0.34, landed: false, ringAge: 0, maxRingAge: 4.8, noiseRadius: 270, alerted: new Set() });
+    sfx?.playFlap(); return true;
   }
-
   placeDeterministicLure(x, y, ringAge = 0.65) {
-    this.lures = [{
-      startX: x - 110, startY: y - 40, x, y, targetX: x, targetY: y, flightTime: 0.34, flightDur: 0.34,
-      landed: true, ringAge, maxRingAge: 4.8, noiseRadius: 270, alertedFarmers: new Set(),
-    }];
+    this.lures = [{ startX: x - 110, startY: y - 40, x, y, targetX: x, targetY: y, flightTime: 0.34, flightDur: 0.34, landed: true, ringAge, maxRingAge: 4.8, noiseRadius: 270, alerted: new Set() }];
   }
-
   update(dt, farmers, sfx, onDistract) {
-    for (const lure of this.lures) {
-      if (!lure.landed) {
-        lure.flightTime += dt;
-        const t = Math.min(1, lure.flightTime / lure.flightDur);
-        lure.x = lure.startX + (lure.targetX - lure.startX) * t;
-        lure.y = lure.startY + (lure.targetY - lure.startY) * t;
-        lure.z = Math.sin(t * Math.PI) * 56;
-        if (t >= 1) { lure.landed = true; lure.z = 0; if (sfx) sfx.playAcornClack(); }
+    for (const l of this.lures) {
+      if (!l.landed) {
+        l.flightTime += dt; const u = Math.min(1, l.flightTime / l.flightDur);
+        l.x = l.startX + (l.targetX - l.startX) * u; l.y = l.startY + (l.targetY - l.startY) * u; l.z = Math.sin(u * Math.PI) * 56;
+        if (u >= 1) { l.landed = true; l.z = 0; sfx?.playAcornClack(); }
       } else {
-        lure.ringAge += dt;
-        if (lure.ringAge < 2.2) {
-          for (const farmer of farmers) {
-            if (lure.alertedFarmers.has(farmer) || farmer.state === 'CHASE' || farmer.defeated) continue;
-            if (Math.hypot(farmer.x - lure.x, farmer.y - lure.y) <= lure.noiseRadius) {
-              lure.alertedFarmers.add(farmer);
-              farmer.investigateNoise(lure.x, lure.y);
-              onDistract?.(lure.x, lure.y);
-            }
-          }
+        l.ringAge += dt;
+        if (l.ringAge < 2.2) for (const f of farmers) {
+          if (l.alerted.has(f) || f.state === 'CHASE' || f.defeated) continue;
+          if (Math.hypot(f.x - l.x, f.y - l.y) <= l.noiseRadius) { l.alerted.add(f); f.investigateNoise(l.x, l.y); onDistract?.(l.x, l.y); }
         }
       }
     }

@@ -33,8 +33,11 @@ export class HazardManager {
     this.particles.push({ x: x + (Math.random() - 0.5) * 62, y, vx: (Math.random() - 0.5) * 45, vy: dirY * (145 + Math.random() * 140), rot: 0, vrot: 0, size: 3.2 + Math.random() * 4, color: Math.random() > 0.4 ? '#ffbe3d' : '#ff4d24', kind: 'ember', age: 0, maxAge: 0.58 + Math.random() * 0.3 });
   }
 
-  spawnDeterministicEmbers(x, y, dirY, count = 14) {
-    for (let i = 0; i < count; i++) this.particles.push({ x: x + ((i * 37) % 72) - 36, y: y + dirY * (18 + i * 13), vx: 0, vy: 0, rot: 0, vrot: 0, size: 3.5 + (i % 3) * 1.4, color: i % 2 === 0 ? '#ffbe3d' : '#ff4d24', kind: 'ember', age: 0.1, maxAge: 0.9 });
+  spawnDeterministicEmbers(x, y, dirY, count = 16) {
+    for (let i = 0; i < count; i++) {
+      const spread = (((i * 47 + 19) % 88) - 44), dist = 22 + ((i * 29) % 190);
+      this.particles.push({ x: x + spread, y: y + dirY * dist, vx: 0, vy: 0, rot: 0, vrot: 0, size: 1.8 + (i % 3) * 1.1, color: i % 3 === 0 ? '#fff6b8' : i % 2 === 0 ? '#ffbe3d' : '#ff5e28', kind: 'ember', age: 0.1, maxAge: 0.9 });
+    }
   }
 
   spawnCelebration(x, y, count = 26) {

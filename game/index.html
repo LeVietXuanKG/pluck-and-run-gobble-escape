@@ -17,24 +17,17 @@
       </div>
       <div class="hud-pill center-progress">
         <div class="dist-meta"><span id="hud-route">WIND &rarr; 12kt</span><span id="hud-dist-val">0 / 280m</span></div>
-        <div class="dist-track"><div id="hud-dist-fill" class="dist-fill"></div><span class="dist-goal-flag">EXIT</span></div>
+        <div class="dist-track"><div id="hud-dist-fill" class="dist-fill"></div><div id="hud-radar" class="dist-radar"></div></div>
       </div>
       <div class="hud-cluster">
         <div class="hud-pill score-pill"><span class="mini-label">SCORE</span><strong id="hud-score">0</strong><span id="hud-combo" class="combo-tag">x1</span></div>
-        <div class="hud-pill tactical-pill">
-          <span id="hud-flock" class="tac-flock">FLOCK 0/2</span><span class="tac-sep">|</span>
-          <span class="tac-lure">LURE <strong id="hud-acorns">3</strong></span><span class="tac-sep">|</span>
-          <span class="tac-dash">DASH <span class="dash-bar"><span id="hud-dash-fill"></span></span></span>
-        </div>
+        <div class="hud-pill tactical-pill"><span id="hud-flock" class="tac-flock">FLOCK 0/2</span><span class="tac-sep">|</span><span class="tac-lure">LURE <strong id="hud-acorns">3</strong></span><span class="tac-sep">|</span><span class="tac-dash">DASH <span class="dash-bar"><span id="hud-dash-fill"></span></span></span></div>
         <button id="btn-mute" class="icon-btn" type="button" title="Toggle Audio">SFX</button>
         <button id="btn-menu" class="icon-btn" type="button" title="Title Menu (Esc)">MENU</button>
       </div>
     </header>
     <div id="status-banner" class="status-banner hidden"></div>
-    <footer id="controls-footer">
-      <span><b>WASD</b> Run</span><span><b>Space</b> Flutter-Jump</span><span><b>Shift / Click</b> Dash</span>
-      <span><b>E</b> Hide / Free Flock</span><span><b>Q</b> Acorn Lure</span><span><b>R</b> Restart</span>
-    </footer>
+    <footer id="controls-footer"><span><b>WASD</b> Run</span><span><b>Space</b> Flutter-Jump</span><span><b>Shift / Click</b> Dash</span><span><b>E</b> Hide / Free Flock</span><span><b>Q</b> Acorn Lure</span><span><b>P</b> Pause</span><span><b>R</b> Restart</span></footer>
     <section id="title-overlay" class="overlay-screen hidden">
       <div class="title-hero-crest">
         <div class="autumn-badge">THANKSGIVING BREAKOUT · 4-STAGE STEALTH &amp; CHASE</div>
@@ -43,47 +36,35 @@
       </div>
       <div class="title-showcase-spacer" aria-hidden="true"></div>
       <div class="storybook-card title-deck">
-        <div id="stage-selector" class="stage-selector"></div>
-        <div class="title-deck-footer">
-          <div class="mechanic-chips">
-            <div class="chip"><strong>HIDE &amp; FREE [E]</strong> Haystack cover &amp; flock shields</div>
-            <div class="chip"><strong>ACORN LURE [Q]</strong> Distract Jed &amp; cool Alarm</div>
-            <div class="chip"><strong>WIND &amp; ALARM</strong> Tailwinds &amp; Lockdown AI</div>
-            <div class="chip"><strong>ROUTE FORKS</strong> Smokehouse 2x vs Creek</div>
-          </div>
+        <div class="title-deck-top">
+          <div id="mode-selector" class="mode-selector"></div>
           <div class="title-actions">
             <div id="best-score-badge" class="best-badge">BEST: 0</div>
-            <button id="btn-play" class="cta-btn" type="button">START ESCAPE RUN</button>
+            <button id="btn-play" class="cta-btn" type="button">PLAY ESCAPE</button>
           </div>
+        </div>
+        <div id="stage-selector" class="stage-selector"></div>
+        <div class="mechanic-chips">
+          <div class="chip"><strong>HIDE &amp; FREE [E]</strong> Cover &amp; flock shields</div>
+          <div class="chip"><strong>ACORN LURE [Q]</strong> Distract Jed &amp; cool Alarm</div>
+          <div class="chip"><strong>WIND &amp; ALARM</strong> Tailwinds &amp; Lockdown AI</div>
+          <div class="chip"><strong>ROUTE FORKS</strong> Smokehouse 2x vs Creek</div>
         </div>
       </div>
     </section>
     <section id="end-overlay" class="overlay-screen hidden">
       <div class="storybook-card end-card">
         <div class="end-head">
-          <div>
-            <div id="end-kicker" class="autumn-badge">ESCAPE COMPLETE</div>
-            <h2 id="end-title">ESCAPED TO THE PINE WOODS!</h2>
-            <div id="end-stars" class="star-row"></div>
-          </div>
+          <div><div id="end-kicker" class="autumn-badge">ESCAPE COMPLETE</div><h2 id="end-title">ESCAPED TO THE PINE WOODS!</h2><div id="end-stars" class="star-row"></div></div>
           <div id="end-rank" class="rank-seal">S</div>
         </div>
         <p id="end-flavor" class="end-flavor"></p>
         <div id="end-stats" class="stats-grid"></div>
         <div id="end-feats" class="feats-row"></div>
-        <div id="route-picker" class="route-picker hidden">
-          <div class="perk-picker-label">CHOOSE NEXT ESCAPE ROUTE FORK:</div>
-          <div id="route-cards" class="route-cards"></div>
-        </div>
-        <div id="perk-picker" class="perk-picker hidden">
-          <div class="perk-picker-label">CHOOSE AN ESCAPE PERK FOR THE NEXT STAGE:</div>
-          <div id="perk-cards" class="perk-cards"></div>
-        </div>
+        <div id="route-picker" class="route-picker hidden"><div class="perk-picker-label">CHOOSE NEXT ESCAPE ROUTE FORK:</div><div id="route-cards" class="route-cards"></div></div>
+        <div id="perk-picker" class="perk-picker hidden"><div class="perk-picker-label">CHOOSE AN ESCAPE PERK FOR THE NEXT STAGE:</div><div id="perk-cards" class="perk-cards"></div></div>
         <div id="active-perks-line" class="active-perks-line hidden"></div>
-        <div class="end-actions">
-          <button id="btn-restart" class="ghost-btn" type="button">RUN AGAIN (R)</button>
-          <button id="btn-next-stage" class="cta-btn" type="button">NEXT STAGE</button>
-        </div>
+        <div class="end-actions"><button id="btn-restart" class="ghost-btn" type="button">RUN AGAIN (R)</button><button id="btn-next-stage" class="cta-btn" type="button">NEXT STAGE</button></div>
       </div>
     </section>
   </div>

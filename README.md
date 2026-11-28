@@ -14,15 +14,15 @@ Help **Barnaby the Turkey** rescue his caged flock pals and outwit **Farmer / Ch
 - **Shift / Left-Click** — Feather-Dash burst with brief i-frames
 - **E** — Hide inside haystacks, cider barrels, or kitchen crates / Free caged flock pals for a Feathered Shield
 - **Q** — Toss an Acorn Decoy (`*CLACK!*`) to lure Farmer Jed & cool the Farm Alarm
-- **R / Enter / Esc** — Instant restart, advance stage, or open Title Menu
+- **P / R / Enter / Esc** — Pause/Resume, instant restart, advance stage, or open Title Menu
 
 ## Architecture
 - `game/index.html` & `game/styles/barnyard.css` — High-contrast storybook arcade HUD, Title Deck & Victory/Caught overlays
 - `game/src/main.js` — Main game loop, input dispatch, hitstop/screen-shake, and 4-stage campaign flow
 - `game/src/levels/stages.js` & `shot-scenes.js` — Four escalating stage layouts & deterministic showcase scenes
 - `game/src/entities/turkey.js`, `farmer.js`, `hazards.js` — Player physics, corner-flanking raycast Farmer AI, cyclic ovens & knives
-- `game/src/systems/` — `stealth-raycast.js`, `acorn-lure.js`, `alarm-director.js`, `flock-rescue.js`, `route-choice.js`, `escape-perks.js`, `wind-scent.js`, `threat-telegraph.js`
-- `game/src/render/` — `canvas-kit.js`, `biomes.js`, `world-props.js`, `characters.js`, `lighting.js`
+- `game/src/systems/` — `game-modes.js` (Campaign, Daily Seed & Endless), `stealth-raycast.js`, `acorn-lure.js`, `alarm-director.js`, `flock-rescue.js`, `route-choice.js`, `escape-perks.js`, `wind-scent.js`, `threat-telegraph.js`
+- `game/src/render/` — `canvas-kit.js`, `textures.js`, `biomes.js`, `world-props.js`, `characters.js`, `lighting.js`
 - `game/src/hud/score-hud.js` — Live HUD synchronization
 - `game/src/audio/barnyard-sfx.js` & `autumn-music.js` — Procedural Web Audio sound effects & dynamic folk/bluegrass score
 

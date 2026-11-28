@@ -1,6 +1,7 @@
 // Four escalating Thanksgiving escape stages: Autumn Barnyard, Scarecrow Cornfield, Harvest Timber Barn, and Thanksgiving Kitchen.
 
 export const WORLD_HEIGHT = 768;
+export const STAGE_THEMES = ['farmyard', 'cornfield', 'barn', 'kitchen'];
 const P = (x, y, kind = 'corn') => ({ x, y, kind });
 const H = (x, y, kind = 'haystack', r = 42) => ({ x, y, kind, r });
 const O = (x, y, w, h, kind) => ({ x, y, w, h, kind });

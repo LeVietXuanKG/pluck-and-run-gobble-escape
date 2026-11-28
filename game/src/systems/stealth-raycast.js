@@ -1,53 +1,33 @@
 // 2D raycast line-of-sight occlusion against solid obstacles (counters, cornrows, fences, wagons).
-// Drives both FarmerAI visibility checks and exact shadow-cast vision cone polygons for rendering.
 
 export function segmentIntersectsAABB(x1, y1, x2, y2, minX, minY, maxX, maxY) {
-  const dx = x2 - x1, dy = y2 - y1;
-  let tMin = 0, tMax = 1;
-  if (Math.abs(dx) < 1e-8) { if (x1 < minX || x1 > maxX) return null; }
-  else {
-    let t1 = (minX - x1) / dx, t2 = (maxX - x1) / dx;
-    if (t1 > t2) [t1, t2] = [t2, t1];
-    tMin = Math.max(tMin, t1); tMax = Math.min(tMax, t2);
-    if (tMin > tMax) return null;
+  const dx = x2 - x1, dy = y2 - y1; let t0 = 0, t1 = 1;
+  for (const [p, d, lo, hi] of [[x1, dx, minX, maxX], [y1, dy, minY, maxY]]) {
+    if (Math.abs(d) < 1e-8) { if (p < lo || p > hi) return null; }
+    else { let a = (lo - p) / d, b = (hi - p) / d; if (a > b) [a, b] = [b, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, b); if (t0 > t1) return null; }
   }
-  if (Math.abs(dy) < 1e-8) { if (y1 < minY || y1 > maxY) return null; }
-  else {
-    let t1 = (minY - y1) / dy, t2 = (maxY - y1) / dy;
-    if (t1 > t2) [t1, t2] = [t2, t1];
-    tMin = Math.max(tMin, t1); tMax = Math.min(tMax, t2);
-    if (tMin > tMax) return null;
-  }
-  return tMin >= 0 && tMin <= 1 ? tMin : null;
+  return t0 >= 0 && t0 <= 1 ? t0 : null;
 }
 
-export function castVisionRay(originX, originY, angle, maxRange, obstacles) {
-  const endX = originX + Math.cos(angle) * maxRange, endY = originY + Math.sin(angle) * maxRange;
-  let closestT = 1;
+export function castVisionRay(ox, oy, ang, range, obstacles) {
+  const ex = ox + Math.cos(ang) * range, ey = oy + Math.sin(ang) * range; let best = 1;
   for (const ob of obstacles) {
-    const hw = ob.w * 0.5 - 2, hh = ob.h * 0.5 - 2;
-    if (hw <= 0 || hh <= 0) continue;
-    const t = segmentIntersectsAABB(originX, originY, endX, endY, ob.x - hw, ob.y - hh, ob.x + hw, ob.y + hh);
-    if (t !== null && t < closestT) closestT = t;
+    const hw = ob.w * 0.5 - 2, hh = ob.h * 0.5 - 2; if (hw <= 0 || hh <= 0) continue;
+    const t = segmentIntersectsAABB(ox, oy, ex, ey, ob.x - hw, ob.y - hh, ob.x + hw, ob.y + hh);
+    if (t !== null && t < best) best = t;
   }
-  return { x: originX + Math.cos(angle) * maxRange * closestT, y: originY + Math.sin(angle) * maxRange * closestT, t: closestT, hit: closestT < 0.999 };
+  return { x: ox + Math.cos(ang) * range * best, y: oy + Math.sin(ang) * range * best, t: best, hit: best < 0.999 };
 }
 
 export function hasClearLineOfSight(x1, y1, x2, y2, obstacles) {
   for (const ob of obstacles) {
-    const hw = ob.w * 0.5 - 3, hh = ob.h * 0.5 - 3;
-    if (hw <= 0 || hh <= 0) continue;
+    const hw = ob.w * 0.5 - 3, hh = ob.h * 0.5 - 3; if (hw <= 0 || hh <= 0) continue;
     const t = segmentIntersectsAABB(x1, y1, x2, y2, ob.x - hw, ob.y - hh, ob.x + hw, ob.y + hh);
     if (t !== null && t > 0.02 && t < 0.98) return false;
   }
   return true;
 }
 
-export function computeVisionPolygon(originX, originY, centerAngle, spread, range, obstacles, rayCount = 34) {
-  const points = [];
-  for (let i = 0; i <= rayCount; i++) {
-    const ang = centerAngle - spread + (i / rayCount) * spread * 2;
-    points.push(castVisionRay(originX, originY, ang, range, obstacles));
-  }
-  return points;
+export function computeVisionPolygon(ox, oy, ang, spread, range, obstacles, rays = 34) {
+  const pts = []; for (let i = 0; i <= rays; i++) pts.push(castVisionRay(ox, oy, ang - spread + (i / rays) * spread * 2, range, obstacles)); return pts;
 }
