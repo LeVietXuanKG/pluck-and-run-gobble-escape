@@ -1,6 +1,10 @@
 # Pluck & Run: The Great Gobble Escape
 
-An original, offline-first HTML5 Canvas Thanksgiving stealth-and-chase arcade game built with zero external dependencies.
+[![make.fun · turkey-run-game-01](https://make.fun/badge/turkey-run-game-01.svg)](https://make.fun/bounty/turkey-run-game-01?utm_source=github&utm_medium=readme&utm_campaign=turkey-run-game-01)
+[![rank](https://make.fun/badge/turkey-run-game-01/LeVietXuanKG/pluck-and-run-gobble-escape/rank.svg)](https://make.fun/bounty/turkey-run-game-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=turkey-run-game-01)
+[![reward](https://make.fun/badge/turkey-run-game-01/LeVietXuanKG/pluck-and-run-gobble-escape/reward.svg)](https://make.fun/bounty/turkey-run-game-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=turkey-run-game-01)
+
+Built for the [make.fun turkey-run-game-01 bounty](https://make.fun/bounty/turkey-run-game-01). An original, offline-first HTML5 Canvas Thanksgiving stealth-and-chase arcade game built with zero external dependencies.
 
 Help **Barnaby the Turkey** rescue his caged flock pals and outwit **Farmer / Chef Jed** across four escalating stages—from the sunlit **Autumn Barnyard** and sunset **Scarecrow Cornfield** through the **Harvest Timber Barn** to the final **Thanksgiving Kitchen** gauntlet—vaulting flying carving knives, dodging roaring 450°F cast-iron roasting ovens, tossing Acorn Decoys, and leaping through the moonlit **Pine Woods Freedom Window**.
 
