@@ -1,34 +1,22 @@
 // Roaring Thanksgiving Ovens (cyclic heat-blast zones), sweeping/spinning/thrown Carving Knives,
-// Corn & Cranberry pickups, fluttering feather/ember/confetti particles, and comic floating score popups.
+// Corn & Cranberry pickups, fluttering feather/ember/confetti particles, and comic score popups.
 
 export class HazardManager {
-  constructor() {
-    this.ovens = [];
-    this.knives = [];
-    this.pickups = [];
-    this.particles = [];
-    this.floatingTexts = [];
-    this.nearMissCooldown = 0;
-  }
+  constructor() { this.ovens = []; this.knives = []; this.pickups = []; this.particles = []; this.floatingTexts = []; this.nearMissCooldown = 0; }
 
   loadStage(stage) {
     this.ovens = stage.ovens.map((o) => ({ ...o, blastState: 'idle', blastIntensity: 0 }));
     this.knives = stage.knives.map((k) => ({ ...k, cx: k.x, cy: k.y, rot: 0 }));
     this.pickups = stage.pickups.map((p) => ({ ...p, collected: false }));
-    this.particles = [];
-    this.floatingTexts = [];
-    this.nearMissCooldown = 0;
+    this.particles = []; this.floatingTexts = []; this.nearMissCooldown = 0;
   }
 
-  spawnPopup(x, y, text, color = '#ffe56b') {
-    this.floatingTexts.push({ x, y, text, color, age: 0, maxAge: 1.25 });
-  }
+  spawnPopup(x, y, text, color = '#ffe56b') { this.floatingTexts.push({ x, y, text, color, age: 0, maxAge: 1.25 }); }
 
   spawnFeathers(x, y, count = 8) {
     const pal = ['#d45722', '#ffbe3d', '#8c3b19', '#f7e6c4', '#c92a2a'];
     for (let i = 0; i < count; i++) {
-      const ang = (i / Math.max(1, count)) * Math.PI * 2 + Math.random() * 0.6;
-      const spd = 65 + Math.random() * 185;
+      const ang = (i / Math.max(1, count)) * Math.PI * 2 + Math.random() * 0.6, spd = 65 + Math.random() * 185;
       this.particles.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 65, rot: Math.random() * 6.28, vrot: (Math.random() - 0.5) * 9, size: 6 + Math.random() * 7, color: pal[i % pal.length], kind: 'feather', age: 0, maxAge: 0.78 + Math.random() * 0.45 });
     }
   }
@@ -36,8 +24,7 @@ export class HazardManager {
   spawnDeterministicFeathers(x, y, count = 14) {
     const pal = ['#d45722', '#ffbe3d', '#8c3b19', '#f7e6c4', '#c92a2a'];
     for (let i = 0; i < count; i++) {
-      const ang = (i / count) * Math.PI * 2 + 0.35;
-      const dist = 16 + (i % 5) * 14;
+      const ang = (i / count) * Math.PI * 2 + 0.35, dist = 16 + (i % 5) * 14;
       this.particles.push({ x: x + Math.cos(ang) * dist, y: y + Math.sin(ang) * dist * 0.7, vx: 0, vy: 0, rot: i * 0.85, vrot: 0, size: 7 + (i % 4) * 2, color: pal[i % pal.length], kind: 'feather', age: 0.12, maxAge: 1.2 });
     }
   }
@@ -47,37 +34,29 @@ export class HazardManager {
   }
 
   spawnDeterministicEmbers(x, y, dirY, count = 14) {
-    for (let i = 0; i < count; i++) {
-      this.particles.push({ x: x + ((i * 37) % 72) - 36, y: y + dirY * (18 + i * 13), vx: 0, vy: 0, rot: 0, vrot: 0, size: 3.5 + (i % 3) * 1.4, color: i % 2 === 0 ? '#ffbe3d' : '#ff4d24', kind: 'ember', age: 0.1, maxAge: 0.9 });
-    }
+    for (let i = 0; i < count; i++) this.particles.push({ x: x + ((i * 37) % 72) - 36, y: y + dirY * (18 + i * 13), vx: 0, vy: 0, rot: 0, vrot: 0, size: 3.5 + (i % 3) * 1.4, color: i % 2 === 0 ? '#ffbe3d' : '#ff4d24', kind: 'ember', age: 0.1, maxAge: 0.9 });
   }
 
   spawnCelebration(x, y, count = 26) {
     const pal = ['#52e087', '#ffbe3d', '#ff6b4a', '#fff6dc', '#72d4ff'];
     for (let i = 0; i < count; i++) {
-      const ang = (i / count) * Math.PI * 2 + 0.2;
-      const dist = 28 + (i % 5) * 20;
+      const ang = (i / count) * Math.PI * 2 + 0.2, dist = 28 + (i % 5) * 20;
       this.particles.push({ x: x + Math.cos(ang) * dist, y: y + Math.sin(ang) * dist * 0.74, vx: Math.cos(ang) * 95, vy: Math.sin(ang) * 75 - 50, rot: i * 0.65, vrot: 4.5, size: 6.5 + (i % 3) * 2.5, color: pal[i % pal.length], kind: 'confetti', age: 0.08, maxAge: 1.4 });
     }
   }
 
   update(dt, time, turkey, sfx, callbacks, tempo = null) {
     if (this.nearMissCooldown > 0) this.nearMissCooldown = Math.max(0, this.nearMissCooldown - dt);
-    const ovenTempo = tempo?.ovenTempo || 1;
-    const knifeTempo = tempo?.knifeTempo || 1;
+    const ovenTempo = tempo?.ovenTempo || 1, knifeTempo = tempo?.knifeTempo || 1;
 
     for (const oven of this.ovens) {
-      const cyc = Math.max(1.6, oven.cycle / ovenTempo);
-      const t = ((time + oven.phase) % cyc) / cyc;
+      const cyc = Math.max(1.6, oven.cycle / ovenTempo), t = ((time + oven.phase) % cyc) / cyc, prev = oven.blastState;
       if (t < 0.44) { oven.blastState = 'idle'; oven.blastIntensity = 0; }
-      else if (t < 0.64) { oven.blastState = 'warn'; oven.blastIntensity = (t - 0.44) / 0.2; }
-      else {
-        oven.blastState = 'fire'; oven.blastIntensity = 1.0;
-        if (Math.random() < 0.44) this.spawnEmber(oven.x, oven.y + (oven.dir === 'down' ? 32 : -32), oven.dir === 'down' ? 1 : -1);
-      }
+      else if (t < 0.64) { oven.blastState = 'warn'; oven.blastIntensity = (t - 0.44) / 0.2; if (prev === 'idle' && sfx && Math.abs(turkey.x - oven.x) < 420) sfx.playOvenWarn(); }
+      else { oven.blastState = 'fire'; oven.blastIntensity = 1.0; if (Math.random() < 0.44) this.spawnEmber(oven.x, oven.y + (oven.dir === 'down' ? 32 : -32), oven.dir === 'down' ? 1 : -1); }
       if (oven.blastState === 'fire' && !turkey.hiddenIn && Math.abs(turkey.x - oven.x) < 48) {
         const inY = oven.dir === 'down' ? (turkey.y > oven.y + 18 && turkey.y < oven.y + 245) : (turkey.y < oven.y - 18 && turkey.y > oven.y - 245);
-        if (inY && turkey.takeHit('SCORCHED BY THE 450°F ROASTING OVEN', sfx, (x, y, c) => this.spawnFeathers(x, y, c))) callbacks.onHit?.('ROASTING OVEN');
+        if (inY) callbacks.tryDamage?.('SCORCHED BY THE 450°F ROASTING OVEN', 'ROASTING OVEN');
       }
     }
 
@@ -85,21 +64,15 @@ export class HazardManager {
       const ks = k.speed * knifeTempo;
       if (k.mode === 'sweep') {
         k.cx = k.x; k.cy = k.y + Math.sin(time * ks + k.phase) * k.ampY;
-        const velY = Math.cos(time * ks + k.phase);
-        k.rot = velY * 0.45 + (velY >= 0 ? Math.PI * 0.5 : -Math.PI * 0.5);
+        const velY = Math.cos(time * ks + k.phase); k.rot = velY * 0.45 + (velY >= 0 ? Math.PI * 0.5 : -Math.PI * 0.5);
       } else if (k.mode === 'spin') {
-        const ang = time * ks + k.phase;
-        k.cx = k.x + Math.cos(ang) * k.radius; k.cy = k.y + Math.sin(ang) * k.radius; k.rot = ang + Math.PI * 0.5;
+        const ang = time * ks + k.phase; k.cx = k.x + Math.cos(ang) * k.radius; k.cy = k.y + Math.sin(ang) * k.radius; k.rot = ang + Math.PI * 0.5;
       } else if (k.mode === 'throw') {
-        const prog = (time * ks * 0.45 + k.phase) % 1;
-        k.cx = k.x + (1 - prog) * k.spanX - k.spanX * 0.5; k.cy = k.y + Math.sin(prog * Math.PI * 2) * 88; k.rot = time * 11;
+        const prog = (time * ks * 0.45 + k.phase) % 1; k.cx = k.x + (1 - prog) * k.spanX - k.spanX * 0.5; k.cy = k.y + Math.sin(prog * Math.PI * 2) * 88; k.rot = time * 11;
       }
       if (!turkey.hiddenIn && Math.hypot(turkey.x - k.cx, turkey.y - k.cy) < 38) {
-        if (turkey.z < 28 && turkey.dashTimer <= 0) {
-          if (turkey.takeHit('CLIPPED BY A FLYING CARVING KNIFE', sfx, (x, y, c) => this.spawnFeathers(x, y, c))) callbacks.onHit?.('CARVING KNIFE');
-        } else if (this.nearMissCooldown <= 0) {
-          this.nearMissCooldown = 0.65; if (sfx) sfx.playNearMiss(); callbacks.onNearMiss?.(k.cx, k.cy);
-        }
+        if (turkey.z < 28 && turkey.dashTimer <= 0) callbacks.tryDamage?.('CLIPPED BY A FLYING CARVING KNIFE', 'CARVING KNIFE');
+        else if (this.nearMissCooldown <= 0) { this.nearMissCooldown = 0.65; if (sfx) sfx.playNearMiss(); callbacks.onNearMiss?.(k.cx, k.cy); }
       }
     }
 

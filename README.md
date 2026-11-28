@@ -1,32 +1,37 @@
 # Pluck & Run: The Great Gobble Escape
 
-[![make.fun · turkey-run-game-01](https://make.fun/badge/turkey-run-game-01.svg)](https://make.fun/bounty/turkey-run-game-01?utm_source=github&utm_medium=readme&utm_campaign=turkey-run-game-01)
-[![rank](https://make.fun/badge/turkey-run-game-01/LeVietXuanKG/pluck-and-run-gobble-escape/rank.svg)](https://make.fun/bounty/turkey-run-game-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=turkey-run-game-01)
-[![reward](https://make.fun/badge/turkey-run-game-01/LeVietXuanKG/pluck-and-run-gobble-escape/reward.svg)](https://make.fun/bounty/turkey-run-game-01?utm_source=github&utm_medium=readme&utm_campaign=turkey-run-game-01)
+An original, offline-first HTML5 Canvas Thanksgiving stealth-and-chase arcade game built with zero external dependencies.
 
-**Pluck & Run: The Great Gobble Escape** is a zero-dependency, hand-illustrated 2.5D HTML5 Canvas stealth-and-chase arcade game built for the [make.fun Turkey Escape Game bounty](https://make.fun/bounty/turkey-run-game-01). Play as **Barnaby the Turkey** breaking out across **4 escalating Thanksgiving stages** — from the sunlit **Autumn Barnyard** and sunset **Scarecrow Cornfield**, through the lantern-lit **Harvest Timber Barn**, to the roaring 450°F **Thanksgiving Kitchen**!
-
-## Interacting Tactical Systems (v5)
-- **Fairness-First Threat Telegraph System (`threat-telegraph.js`) & Input-Buffered Controls:** Renders crisp floor blast-zone scorch arcs, warming oven danger brackets, thrown knife trajectory lanes, and screen-edge `!` chevrons for off-screen chasing farmers or knives — paired with 120ms jump input buffering and 90ms coyote flutter-jump grace for responsive arcade feel.
-- **True 2D Raycast-Occluded Stealth (`stealth-raycast.js`) & Acorn Decoys (`acorn-lure.js`):** Farmer/Chef Jed's vision cones clip realistically behind haystacks, cornrows, oak stalls, and butcher counters. Hide in cover (`[E]`) or toss Acorn Decoys (`[Q]`) that ring with concentric sound waves to lure Jed away and cool the farm alarm.
-- **Dynamic 3-Tier Farm Alarm Director (`alarm-director.js`):** Sightings and hits escalate the barnyard from **CALM -> ALERT -> LOCKDOWN**, accelerating oven blast cycles, carving knife tempo, and Farmer Jed's pursuit speed; hiding and decoys cool Alarm back down.
-- **Between-Stage Escape Route Forks (`route-choice.js`) & Escape Perks (`escape-perks.js`):** After each stage, pair one of 6 stackable Escape Perks with a tactical route fork — **Smokehouse Shortcut** (`2x Score`, faster ovens & knives) vs. **Misty Creek Detour** (`+2 Acorn Lures`, wind-masked footsteps, calmer patrols).
-- **Caged Flock Rescue (`flock-rescue.js`) & Autumn Wind (`wind-scent.js`):** Risk off-path lanes to free **Pip & Clover** (`[E]`) for `+500` bonus points, a V-formation trailing flock, and a 1-hit **Feathered Shield**, while dynamic autumn gusts push leaves, boost downwind glides, and carry scent trails.
-- **Remastered Storybook Biomes & Procedural Folk Audio (`art-scene.js`, `characters.js`, `autumn-music.js`, `barnyard-sfx.js`):** Biome-specific rustic Red-Brick Smokehouses outdoors vs. cast-iron 450°F ranges and Provençal flagstone flooring in the Thanksgiving Kitchen, zero external assets, 100% offline deterministic gameplay.
+Help **Barnaby the Turkey** rescue his caged flock pals and outwit **Farmer / Chef Jed** across four escalating stages—from the sunlit **Autumn Barnyard** and sunset **Scarecrow Cornfield** through the **Harvest Timber Barn** to the final **Thanksgiving Kitchen** gauntlet—vaulting flying carving knives, dodging roaring 450°F cast-iron roasting ovens, tossing Acorn Decoys, and leaping through the moonlit **Pine Woods Freedom Window**.
 
 ## Controls
-- **WASD / Arrow Keys:** Run
-- **Space / Right-Click:** Flutter-Jump (hold to glide, mid-air flap with Double Flutter)
-- **Shift / Left-Click:** Feather-Dash burst
-- **E:** Hide in Haystack/Crate or Free Caged Flock Pal
-- **Q:** Toss Acorn Decoy Lure (cools Alarm)
-- **R / Esc:** Quick Restart / Menu
+- **WASD / Arrow Keys** — Run & weave around counters, fences, and cornrows
+- **Space / Right-Click** — Buffered coyote Flutter-Jump (vault fences & carving knives)
+- **Shift / Left-Click** — Feather-Dash burst with brief i-frames
+- **E** — Hide inside haystacks, cider barrels, or kitchen crates / Free caged flock pals for a Feathered Shield
+- **Q** — Toss an Acorn Decoy (`*CLACK!*`) to lure Farmer Jed & cool the Farm Alarm
+- **R / Enter / Esc** — Instant restart, advance stage, or open Title Menu
 
-## Run Locally
+## Architecture
+- `game/index.html` & `game/styles/barnyard.css` — High-contrast storybook arcade HUD, Title Deck & Victory/Caught overlays
+- `game/src/main.js` — Main game loop, input dispatch, hitstop/screen-shake, and 4-stage campaign flow
+- `game/src/levels/stages.js` & `shot-scenes.js` — Four escalating stage layouts & deterministic showcase scenes
+- `game/src/entities/turkey.js`, `farmer.js`, `hazards.js` — Player physics, corner-flanking raycast Farmer AI, cyclic ovens & knives
+- `game/src/systems/` — `stealth-raycast.js`, `acorn-lure.js`, `alarm-director.js`, `flock-rescue.js`, `route-choice.js`, `escape-perks.js`, `wind-scent.js`, `threat-telegraph.js`
+- `game/src/render/` — `canvas-kit.js`, `biomes.js`, `world-props.js`, `characters.js`, `lighting.js`
+- `game/src/hud/score-hud.js` — Live HUD synchronization
+- `game/src/audio/barnyard-sfx.js` & `autumn-music.js` — Procedural Web Audio sound effects & dynamic folk/bluegrass score
+
+## Local Play & Verification
 ```bash
-node serve.ts
-# Open http://localhost:8080
+node serve.ts --port 8080
+```
+Open `http://127.0.0.1:8080` in desktop Chrome.
+
+To build the hand-in dossier:
+```bash
+MAKEFUN_OUTPUT_DIR=out node main.ts
 ```
 
 ## License
-MIT (see `LICENSE`).
+MIT — see [LICENSE](./LICENSE).

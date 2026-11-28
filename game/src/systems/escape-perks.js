@@ -14,17 +14,14 @@ export class PerkRegistry {
   reset() { this.activeIds = []; }
   addPerk(id) { if (!this.activeIds.includes(id)) this.activeIds.push(id); }
   getActivePerks() { return this.activeIds.map((id) => ESCAPE_PERKS.find((p) => p.id === id)).filter(Boolean); }
-
   computeModifiers() {
     const mods = { speedMult: 1, ignoreGravy: false, hearingMult: 1, visionMult: 1, doubleJump: false, bonusAcorns: 0, dashRegenMult: 1, bonusLives: 0 };
     for (const perk of this.getActivePerks()) perk.apply(mods);
     return mods;
   }
-
   pickOfferChoices(seedIndex = 0) {
     const avail = ESCAPE_PERKS.filter((p) => !this.activeIds.includes(p.id));
-    if (avail.length <= 3) return avail;
-    return [0, 1, 2].map((i) => avail[(seedIndex * 2 + i) % avail.length]);
+    return avail.length <= 3 ? avail : [0, 1, 2].map((i) => avail[(seedIndex * 2 + i) % avail.length]);
   }
 }
 
@@ -42,8 +39,5 @@ export function evaluateStageFeats({ escaped, lives, maxLives, nearMisses, lures
 
 export function computeStarRating({ escaped, lives, maxLives, score }) {
   if (!escaped) return 0;
-  let stars = 1;
-  if (lives >= maxLives - 1 && score >= 2000) stars = 2;
-  if (lives === maxLives && score >= 3500) stars = 3;
-  return stars;
+  return (lives === maxLives && score >= 3500) ? 3 : (lives >= maxLives - 1 && score >= 2000) ? 2 : 1;
 }

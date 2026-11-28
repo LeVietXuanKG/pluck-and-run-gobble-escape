@@ -1,5 +1,4 @@
-// Procedural Web Audio API sound effects + dynamic autumn folk music bridge:
-// gobbles, wing flaps, hay rustle, acorn clack, close-shave chime, alert whistle, hit squawk, and victory fanfare.
+// Procedural Web Audio API sound effects + dynamic autumn folk music bridge.
 
 import { AutumnMusicEngine } from './autumn-music.js';
 
@@ -30,13 +29,9 @@ export class BarnyardSfx {
     if (!this.ctx || !this.enabled) return;
     if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
     const t0 = this.ctx.currentTime + delay, osc = this.ctx.createOscillator(), g = this.ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, t0);
-    osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), t0 + dur);
-    g.gain.setValueAtTime(vol, t0);
-    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-    osc.connect(g).connect(this.master);
-    osc.start(t0); osc.stop(t0 + dur + 0.02);
+    osc.type = type; osc.frequency.setValueAtTime(freq, t0); osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), t0 + dur);
+    g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    osc.connect(g).connect(this.master); osc.start(t0); osc.stop(t0 + dur + 0.02);
   }
 
   playGobble() { this.tone(420, 620, 0.07, 'sawtooth', 0.16, 0); this.tone(580, 390, 0.07, 'sawtooth', 0.16, 0.07); this.tone(460, 680, 0.08, 'sawtooth', 0.14, 0.14); }
@@ -47,6 +42,8 @@ export class BarnyardSfx {
   playPerkSelect() { this.tone(520, 780, 0.1, 'triangle', 0.2, 0); this.tone(780, 1046, 0.14, 'triangle', 0.22, 0.08); }
   playPickup(isCranberry) { this.tone(540, 810, 0.1, 'triangle', 0.22, 0); if (isCranberry) this.tone(810, 1180, 0.16, 'triangle', 0.24, 0.08); }
   playAlert() { this.tone(360, 740, 0.16, 'square', 0.15, 0); }
+  playOvenWarn() { this.tone(260, 420, 0.14, 'sawtooth', 0.08, 0); }
   playHit() { this.tone(520, 140, 0.22, 'sawtooth', 0.28, 0); }
-  playVictory() { [523, 659, 784, 1046].forEach((f, idx) => this.tone(f, f * 1.02, 0.16, 'triangle', 0.24, idx * 0.09)); }
+  playCaught() { [392, 349, 311, 261].forEach((f, i) => this.tone(f, f * 0.94, 0.18, 'sawtooth', 0.18, i * 0.11)); }
+  playVictory() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, f * 1.02, 0.16, 'triangle', 0.24, i * 0.09)); }
 }
