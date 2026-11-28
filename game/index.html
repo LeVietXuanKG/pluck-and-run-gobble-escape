@@ -16,12 +16,13 @@
           <span id="hud-stage">STAGE 1 · AUTUMN BARNYARD</span>
         </div>
         <div class="hud-pill hearts-pill" id="hud-hearts" aria-label="Lives"></div>
+        <div class="hud-pill perk-pill hidden" id="hud-perk">PERK: GREASED FEATHERS</div>
       </div>
 
       <div class="hud-group center-progress">
         <div class="dist-meta">
           <span id="hud-dist-label">ESCAPE DISTANCE</span>
-          <span id="hud-dist-val">0 / 350m</span>
+          <span id="hud-dist-val">0 / 280m</span>
         </div>
         <div class="dist-track">
           <div id="hud-dist-fill" class="dist-fill"></div>
@@ -34,6 +35,10 @@
           <span class="mini-label">SCORE</span>
           <strong id="hud-score">0</strong>
           <span id="hud-combo" class="combo-tag">x1</span>
+        </div>
+        <div class="hud-pill acorn-pill" title="Press Q to toss an Acorn Decoy Lure">
+          <span class="mini-label">LURE [Q]</span>
+          <strong id="hud-acorns">3</strong>
         </div>
         <div class="hud-pill dash-pill">
           <span class="mini-label">DASH</span>
@@ -50,31 +55,35 @@
       <span><b>WASD / Arrows</b> Run</span>
       <span><b>Space</b> Flutter-Jump</span>
       <span><b>Shift / Click</b> Feather-Dash</span>
-      <span><b>E</b> Hide in Hay / Crate</span>
-      <span><b>R</b> Quick Restart</span>
+      <span><b>E</b> Hide in Cover</span>
+      <span><b>Q</b> Acorn Decoy</span>
+      <span><b>R</b> Restart</span>
     </footer>
 
     <section id="title-overlay" class="overlay-screen hidden">
-      <div class="storybook-card title-card">
-        <div class="autumn-badge">THANKSGIVING BREAKOUT · STEALTH &amp; CHASE ARCADE</div>
+      <div class="title-hero-crest">
+        <div class="autumn-badge">THANKSGIVING BREAKOUT · 4-STAGE STEALTH &amp; CHASE ARCADE</div>
         <h1>PLUCK &amp; RUN</h1>
         <div class="title-sub">THE GREAT GOBBLE ESCAPE</div>
-        <p class="title-lead">
-          You are <strong>Barnaby the Turkey</strong>. Outwit <strong>Farmer Jed</strong>, hide in haystacks and pantry crates,
-          leap over sweeping <strong>carving knives</strong>, and dash past roaring <strong>425°F ovens</strong> to reach the pine woods!
-        </p>
+      </div>
 
+      <div class="title-showcase-spacer" aria-hidden="true"></div>
+
+      <div class="storybook-card title-deck">
         <div id="stage-selector" class="stage-selector"></div>
 
-        <div class="mechanic-chips">
-          <div class="chip"><strong>HIDE [E]</strong> Dive into haystacks to break Farmer Jed's sight</div>
-          <div class="chip"><strong>JUMP [SPACE]</strong> Flutter-leap over knives &amp; gravy spills</div>
-          <div class="chip"><strong>DASH [SHIFT]</strong> Burst feathers for speed &amp; narrow escapes</div>
-        </div>
+        <div class="title-deck-footer">
+          <div class="mechanic-chips">
+            <div class="chip"><strong>HIDE [E]</strong> Haystacks &amp; crates</div>
+            <div class="chip"><strong>LURE [Q]</strong> Acorn sound decoy</div>
+            <div class="chip"><strong>JUMP [SPACE]</strong> Leap knives &amp; gravy</div>
+            <div class="chip"><strong>DASH [SHIFT]</strong> Burst feathers</div>
+          </div>
 
-        <div class="title-actions">
-          <button id="btn-play" class="cta-btn" type="button">START ESCAPE RUN</button>
-          <div id="best-score-badge" class="best-badge">BEST SCORE: 0</div>
+          <div class="title-actions">
+            <div id="best-score-badge" class="best-badge">BEST: 0</div>
+            <button id="btn-play" class="cta-btn" type="button">START ESCAPE RUN</button>
+          </div>
         </div>
       </div>
     </section>
@@ -85,11 +94,18 @@
           <div>
             <div id="end-kicker" class="autumn-badge">ESCAPE COMPLETE</div>
             <h2 id="end-title">ESCAPED TO THE PINE WOODS!</h2>
+            <div id="end-stars" class="star-row"></div>
           </div>
           <div id="end-rank" class="rank-seal">S</div>
         </div>
         <p id="end-flavor" class="end-flavor"></p>
         <div id="end-stats" class="stats-grid"></div>
+        <div id="end-feats" class="feats-row"></div>
+        <div id="perk-picker" class="perk-picker hidden">
+          <div class="perk-picker-label">CHOOSE AN ESCAPE PERK FOR THE NEXT STAGE:</div>
+          <div id="perk-cards" class="perk-cards"></div>
+        </div>
+        <div id="active-perks-line" class="active-perks-line hidden"></div>
         <div class="end-actions">
           <button id="btn-restart" class="ghost-btn" type="button">RUN AGAIN (R)</button>
           <button id="btn-next-stage" class="cta-btn" type="button">NEXT STAGE</button>

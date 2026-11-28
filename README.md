@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/turkey-run-game-01/LeVietXuanKG/pluck-and-run-gobble-escape/rank.svg)](https://make.fun/bounty/turkey-run-game-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=turkey-run-game-01)
 [![reward](https://make.fun/badge/turkey-run-game-01/LeVietXuanKG/pluck-and-run-gobble-escape/reward.svg)](https://make.fun/bounty/turkey-run-game-01?utm_source=github&utm_medium=readme&utm_campaign=turkey-run-game-01)
 
-Pluck & Run: The Great Gobble Escape is an original, zero-dependency HTML5 Canvas stealth-and-chase arcade game. Play as Barnaby the turkey escaping Thanksgiving dinner across three escalating autumn stages — Autumn Barnyard, Harvest Barn, and The Thanksgiving Kitchen — outsmarting a patrolling farmer with hay-bale stealth, feather-dashes, and flutter-jumps while dodging roaring open ovens and sweeping carving knives.
+Pluck & Run: The Great Gobble Escape is an original, zero-dependency HTML5 Canvas stealth-and-chase arcade game. Play as Barnaby the Turkey escaping Thanksgiving dinner across four escalating autumn stages — Autumn Barnyard, Scarecrow Cornfield, Harvest Timber Barn, and Thanksgiving Kitchen — outsmarting Farmer / Chef Jed using real raycast-occluded stealth cover, throwable `[Q]` Acorn Decoy lures, feather-dashes, flutter-jumps, and between-stage Escape Perks while dodging roaring 450°F ovens and sweeping carving knives to a procedural folk soundtrack.
 
 ## Run it
 

@@ -1,7 +1,8 @@
-// Farmer Jed AI: patrols, spots Barnaby in a live vision cone, shouts and chases,
-// investigates last known position when Barnaby hides, and corners careless runners.
+// Farmer Jed AI: patrols, checks raycast-occluded line of sight, chases with predictive lead,
+// investigates thrown Acorn Decoy noises, searches last known hiding zones, and corners runners.
 
 import { WORLD_HEIGHT } from '../levels/stages.js';
+import { hasClearLineOfSight } from '../systems/stealth-raycast.js';
 
 export class FarmerAI {
   constructor(spec, speed, visionRange) {
@@ -13,64 +14,83 @@ export class FarmerAI {
     this.baseSpeed = speed;
     this.visionRange = visionRange;
     this.angle = Math.PI;
-    this.state = 'PATROL'; // PATROL | ALERT | CHASE | SEARCH
+    this.state = 'PATROL'; // PATROL | CHASE | SEARCH | INVESTIGATE
     this.stateTimer = 0;
+    this.alertLevel = 0;
     this.lastSeen = { x: spec.x, y: spec.y };
     this.stepPhase = 0;
     this.shout = '';
     this.radius = 26;
+    this.defeated = false;
   }
 
-  canSeeTurkey(turkey) {
+  investigateNoise(x, y) {
+    if (this.state === 'CHASE' || this.defeated) return;
+    this.state = 'INVESTIGATE';
+    this.lastSeen = { x, y };
+    this.stateTimer = 3.4;
+    this.alertLevel = 0.65;
+    this.shout = 'WHAT WAS THAT?';
+  }
+
+  canSeeTurkey(turkey, stage, mods = null) {
     if (turkey.hiddenIn) return false;
     const dx = turkey.x - this.x;
     const dy = turkey.y - this.y;
     const dist = Math.hypot(dx, dy);
-    if (dist > this.visionRange) return false;
-    if (dist < 85) return true; // Close-range hearing/awareness
+    const effectiveRange = this.visionRange * (mods?.visionMult || 1);
+    const hearingRadius = 82 * (mods?.hearingMult || 1);
+    if (dist > effectiveRange) return false;
+    if (!hasClearLineOfSight(this.x, this.y, turkey.x, turkey.y, stage.obstacles)) return false;
+    if (dist < hearingRadius) return true;
     const toAng = Math.atan2(dy, dx);
     let diff = toAng - this.angle;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    return Math.abs(diff) < 0.72;
+    return Math.abs(diff) < 0.70;
   }
 
-  update(dt, turkey, stage, sfx) {
-    const sees = this.canSeeTurkey(turkey);
+  update(dt, turkey, stage, sfx, mods = null) {
+    if (this.defeated) return false;
+    const sees = this.canSeeTurkey(turkey, stage, mods);
     let targetX = this.x;
     let targetY = this.y;
     let moveSpeed = this.baseSpeed * 0.56;
 
     if (sees) {
       this.lastSeen = { x: turkey.x, y: turkey.y };
+      this.alertLevel = 1.0;
       if (this.state !== 'CHASE') {
         this.state = 'CHASE';
-        this.shout = 'CATCH THAT BIRD!';
+        this.shout = stage.theme === 'kitchen' ? 'INTO THE OVEN!' : 'CATCH THAT BIRD!';
         if (sfx) sfx.playAlert();
       }
       this.stateTimer = 2.6;
-      // Predictive lead so Farmer tries to cut off Barnaby!
-      targetX = turkey.x + turkey.vx * 0.24;
-      targetY = turkey.y + turkey.vy * 0.24;
+      targetX = turkey.x + turkey.vx * 0.25;
+      targetY = turkey.y + turkey.vy * 0.25;
       moveSpeed = this.baseSpeed;
     } else if (this.state === 'CHASE') {
       this.state = 'SEARCH';
-      this.stateTimer = 2.8;
+      this.stateTimer = 2.9;
+      this.alertLevel = 0.7;
       this.shout = 'WHERE DID HE GO?';
-    } else if (this.state === 'SEARCH') {
+    } else if (this.state === 'SEARCH' || this.state === 'INVESTIGATE') {
       this.stateTimer -= dt;
+      this.alertLevel = Math.max(0.25, this.stateTimer / 3.2);
       targetX = this.lastSeen.x;
       targetY = this.lastSeen.y;
-      moveSpeed = this.baseSpeed * 0.72;
-      if (Math.hypot(targetX - this.x, targetY - this.y) < 26) {
-        this.angle += dt * 2.2;
+      moveSpeed = this.baseSpeed * (this.state === 'INVESTIGATE' ? 0.68 : 0.74);
+      if (Math.hypot(targetX - this.x, targetY - this.y) < 28) {
+        this.angle += dt * 2.4;
         moveSpeed = 0;
       }
       if (this.stateTimer <= 0) {
         this.state = 'PATROL';
+        this.alertLevel = 0;
         this.shout = '';
       }
     } else {
+      this.alertLevel = Math.max(0, this.alertLevel - dt * 0.8);
       const dest = this.patrolToB ? this.patrolB : this.patrolA;
       targetX = dest[0];
       targetY = dest[1];
@@ -91,7 +111,7 @@ export class FarmerAI {
 
       let nx = this.x + (dx / dist) * moveSpeed * dt;
       let ny = this.y + (dy / dist) * moveSpeed * dt;
-      ny = Math.max(150, Math.min(WORLD_HEIGHT - 95, ny));
+      ny = Math.max(176, Math.min(WORLD_HEIGHT - 102, ny));
 
       for (const ob of stage.obstacles) {
         const hw = ob.w * 0.5 + this.radius;
@@ -110,7 +130,6 @@ export class FarmerAI {
       this.stepPhase += dt * (moveSpeed * 0.048);
     }
 
-    // Catch check
     const catchDist = Math.hypot(turkey.x - this.x, turkey.y - this.y);
     if (!turkey.hiddenIn && turkey.z < 36 && catchDist < this.radius + turkey.radius - 4) {
       return true;

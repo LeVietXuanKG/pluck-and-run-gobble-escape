@@ -1,27 +1,29 @@
-// Player entity: Barnaby the Turkey with responsive run, flutter-jump, feather-dash, and haystack stealth.
+// Player entity: Barnaby the Turkey with responsive run, coyote/double flutter-jump,
+// feather-dash, haystack/crate stealth, perk modifier hooks, and crisp comic feedback.
 
 import { WORLD_HEIGHT } from '../levels/stages.js';
 
 export class TurkeyPlayer {
   constructor() {
-    this.reset(140, 375);
+    this.reset(140, 400);
   }
 
-  reset(x, y) {
+  reset(x, y, mods = null) {
     this.x = x;
     this.y = y;
     this.vx = 0;
     this.vy = 0;
-    this.z = 0;       // Jump height above ground
+    this.z = 0;
     this.vz = 0;
     this.radius = 22;
-    this.facing = 1;  // +1 right, -1 left
-    this.lives = 3;
-    this.maxLives = 3;
+    this.facing = 1;
+    this.maxLives = 3 + (mods?.bonusLives || 0);
+    this.lives = this.maxLives;
     this.dashStamina = 1.0;
     this.dashTimer = 0;
     this.speedBoostTimer = 0;
     this.invulnTimer = 0;
+    this.airFlapsLeft = mods?.doubleJump ? 1 : 0;
     this.hiddenIn = null;
     this.nearHideSpot = null;
     this.inGravy = false;
@@ -29,29 +31,39 @@ export class TurkeyPlayer {
     this.wingFlap = 0;
     this.emote = '';
     this.emoteTimer = 0;
+    this.lastHitReason = '';
   }
 
-  triggerJump(sfx) {
+  triggerJump(sfx, mods = null, spawnFeathers = null) {
     if (this.hiddenIn) {
       this.hiddenIn = null;
     }
-    if (this.z <= 1) {
-      this.vz = 470;
+    if (this.z <= 2) {
+      this.vz = 480;
+      this.wingFlap = 1.0;
+      this.airFlapsLeft = mods?.doubleJump ? 1 : 0;
+      if (sfx) sfx.playFlap();
+      return true;
+    }
+    if (this.airFlapsLeft > 0) {
+      this.airFlapsLeft -= 1;
+      this.vz = 415;
       this.wingFlap = 1.0;
       if (sfx) sfx.playFlap();
+      if (spawnFeathers) spawnFeathers(this.x, this.y - this.z, 4);
       return true;
     }
     return false;
   }
 
   triggerDash(sfx, spawnFeathers) {
-    if (this.dashStamina < 0.32 || this.dashTimer > 0) return false;
+    if (this.dashStamina < 0.30 || this.dashTimer > 0) return false;
     this.hiddenIn = null;
-    this.dashStamina = Math.max(0, this.dashStamina - 0.36);
-    this.dashTimer = 0.24;
-    this.invulnTimer = Math.max(this.invulnTimer, 0.22);
+    this.dashStamina = Math.max(0, this.dashStamina - 0.34);
+    this.dashTimer = 0.25;
+    this.invulnTimer = Math.max(this.invulnTimer, 0.24);
     this.emote = 'GOBBLE!!';
-    this.emoteTimer = 0.75;
+    this.emoteTimer = 0.78;
     if (sfx) sfx.playGobble();
     if (spawnFeathers) spawnFeathers(this.x, this.y - this.z, 10);
     return true;
@@ -65,7 +77,7 @@ export class TurkeyPlayer {
       return false;
     }
     for (const spot of hidingSpots) {
-      if (Math.hypot(this.x - spot.x, this.y - spot.y) <= spot.r + 34) {
+      if (Math.hypot(this.x - spot.x, this.y - spot.y) <= spot.r + 38) {
         this.hiddenIn = spot;
         this.x = spot.x;
         this.y = spot.y + 4;
@@ -85,9 +97,9 @@ export class TurkeyPlayer {
     if (this.invulnTimer > 0) return false;
     this.hiddenIn = null;
     this.lives = Math.max(0, this.lives - 1);
-    this.invulnTimer = 1.55;
-    this.vz = 320;
-    this.vx = -this.facing * 180;
+    this.invulnTimer = 1.6;
+    this.vz = 325;
+    this.vx = -this.facing * 185;
     this.emote = 'SQUAWK!';
     this.emoteTimer = 1.1;
     if (sfx) sfx.playHit();
@@ -96,7 +108,10 @@ export class TurkeyPlayer {
     return true;
   }
 
-  update(dt, input, stage, spawnFeathers) {
+  update(dt, input, stage, spawnFeathers, mods = null) {
+    const speedMult = mods?.speedMult || 1;
+    const dashRegen = (mods?.dashRegenMult || 1) * 0.30;
+
     if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
     if (this.speedBoostTimer > 0) this.speedBoostTimer = Math.max(0, this.speedBoostTimer - dt);
     if (this.emoteTimer > 0) {
@@ -104,18 +119,16 @@ export class TurkeyPlayer {
       if (this.emoteTimer === 0) this.emote = '';
     }
 
-    // Track nearest hiding spot for [E] prompt
     this.nearHideSpot = null;
     for (const spot of stage.hidingSpots) {
-      if (Math.hypot(this.x - spot.x, this.y - spot.y) <= spot.r + 36) {
+      if (Math.hypot(this.x - spot.x, this.y - spot.y) <= spot.r + 38) {
         this.nearHideSpot = spot;
         break;
       }
     }
 
     if (this.hiddenIn) {
-      this.dashStamina = Math.min(1, this.dashStamina + dt * 0.42);
-      // Pressing strong movement breaks out of hiding smoothly
+      this.dashStamina = Math.min(1, this.dashStamina + dt * dashRegen * 1.6);
       if (Math.hypot(input.mx, input.my) > 0.7 && input.escapeHide) {
         this.hiddenIn = null;
       } else {
@@ -123,9 +136,8 @@ export class TurkeyPlayer {
       }
     }
 
-    // Check sticky gravy slowdowns (jump over them to stay fast!)
     this.inGravy = false;
-    if (this.z < 10) {
+    if (this.z < 10 && !mods?.ignoreGravy) {
       for (const g of stage.gravySpills) {
         const dx = (this.x - g.x) / g.rx;
         const dy = (this.y - g.y) / g.ry;
@@ -136,17 +148,17 @@ export class TurkeyPlayer {
       }
     }
 
-    let maxSpeed = 285;
-    if (this.speedBoostTimer > 0) maxSpeed = 365;
+    let maxSpeed = 290 * speedMult;
+    if (this.speedBoostTimer > 0) maxSpeed = 372 * speedMult;
     if (this.inGravy) maxSpeed *= 0.56;
     if (this.dashTimer > 0) {
       this.dashTimer = Math.max(0, this.dashTimer - dt);
-      maxSpeed = 530;
+      maxSpeed = 540 * speedMult;
       if (Math.random() < 0.55 && spawnFeathers) {
         spawnFeathers(this.x - this.facing * 12, this.y - this.z, 1);
       }
     } else {
-      this.dashStamina = Math.min(1, this.dashStamina + dt * 0.28);
+      this.dashStamina = Math.min(1, this.dashStamina + dt * dashRegen);
     }
 
     const mag = Math.hypot(input.mx, input.my);
@@ -156,25 +168,24 @@ export class TurkeyPlayer {
       tx = this.facing * maxSpeed;
     }
 
-    const accel = 1 - Math.exp(-dt * 15);
+    const accel = 1 - Math.exp(-dt * 16);
     this.vx += (tx - this.vx) * accel;
     this.vy += (ty - this.vy) * accel;
     if (Math.abs(this.vx) > 12) this.facing = this.vx >= 0 ? 1 : -1;
 
-    // Vertical flutter-jump physics (hold Space slightly slows descent like real turkey flutter!)
     if (this.z > 0 || this.vz > 0) {
-      const gravity = input.jumpHeld && this.vz < 0 ? 780 : 1280;
+      const gravity = input.jumpHeld && this.vz < 0 ? 760 : 1280;
       this.vz -= gravity * dt;
       this.z += this.vz * dt;
       if (this.z <= 0) {
         this.z = 0;
         this.vz = 0;
+        this.airFlapsLeft = mods?.doubleJump ? 1 : 0;
       }
     }
 
-    // Integrate & resolve solid obstacle collisions (jumping > 36px clears low fences!)
     const nextX = Math.max(54, Math.min(stage.length - 40, this.x + this.vx * dt));
-    const nextY = Math.max(150, Math.min(WORLD_HEIGHT - 95, this.y + this.vy * dt));
+    const nextY = Math.max(176, Math.min(WORLD_HEIGHT - 102, this.y + this.vy * dt));
 
     let finalX = nextX;
     let finalY = nextY;
