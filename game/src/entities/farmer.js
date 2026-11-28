@@ -55,7 +55,8 @@ export class FarmerAI {
     const sees = this.canSeeTurkey(turkey, stage, mods);
     let targetX = this.x;
     let targetY = this.y;
-    let moveSpeed = this.baseSpeed * 0.56;
+    const alarmSpd = mods?.farmerSpeedMult || 1;
+    let moveSpeed = this.baseSpeed * 0.56 * alarmSpd;
 
     if (sees) {
       this.lastSeen = { x: turkey.x, y: turkey.y };
@@ -68,7 +69,7 @@ export class FarmerAI {
       this.stateTimer = 2.6;
       targetX = turkey.x + turkey.vx * 0.25;
       targetY = turkey.y + turkey.vy * 0.25;
-      moveSpeed = this.baseSpeed;
+      moveSpeed = this.baseSpeed * alarmSpd;
     } else if (this.state === 'CHASE') {
       this.state = 'SEARCH';
       this.stateTimer = 2.9;

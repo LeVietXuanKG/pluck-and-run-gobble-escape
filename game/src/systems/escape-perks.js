@@ -92,9 +92,11 @@ export class PerkRegistry {
   }
 }
 
-export function evaluateStageFeats({ escaped, lives, maxLives, nearMisses, luresUsed, cornCollected, stageTime }) {
+export function evaluateStageFeats({ escaped, lives, maxLives, nearMisses, luresUsed, cornCollected, stageTime, rescuedCount = 0, peakAlarm = 'CALM' }) {
   const feats = [];
+  if (escaped && rescuedCount >= 2) feats.push({ label: 'FLOCK SAVIOR', tone: 'good' });
   if (escaped && lives === maxLives) feats.push({ label: 'UNSCORCHED', tone: 'good' });
+  if (escaped && peakAlarm === 'LOCKDOWN') feats.push({ label: 'LOCKDOWN BREAKER', tone: 'gold' });
   if (nearMisses >= 4) feats.push({ label: 'CLOSE-SHAVE ACE', tone: 'gold' });
   if (luresUsed >= 1) feats.push({ label: 'ACORN TRICKSTER', tone: 'gold' });
   if (cornCollected >= 8) feats.push({ label: 'HARVEST FORAGER', tone: 'good' });

@@ -972,6 +972,84 @@ export class AutumnSceneRenderer {
     ctx.restore();
   }
 
+  drawFlockAndCages(ctx, flock, turkey, time) {
+    if (!flock) return;
+    ctx.save();
+    for (const c of flock.cages) {
+      if (!c.freed) {
+        // Wooden barnyard turkey coop cage with captive chick peeking out
+        const near = Math.hypot(turkey.x - c.x, turkey.y - c.y) <= 82;
+        oval(ctx, c.x, c.y + 22, 29, 10, 0, 'rgba(0,0,0,0.3)');
+        rrect(ctx, c.x - 24, c.y - 22, 48, 42, 6, '#6e421e', '#2d1608', 2.2);
+        // Captive little chick inside
+        const bob = Math.sin(time * 6 + c.id) * 2;
+        dot(ctx, c.x, c.y + 2 + bob, 11, '#b55622', '#2b1206', 1.6);
+        dot(ctx, c.x - 4, c.y - 1 + bob, 3, '#fff');
+        dot(ctx, c.x + 4, c.y - 1 + bob, 3, '#fff');
+        dot(ctx, c.x - 3.5, c.y - 1 + bob, 1.4, '#140c08');
+        dot(ctx, c.x + 4.5, c.y - 1 + bob, 1.4, '#140c08');
+        ctx.fillStyle = '#ffbe3d';
+        ctx.beginPath(); ctx.moveTo(c.x - 3, c.y + 3 + bob); ctx.lineTo(c.x + 3, c.y + 3 + bob); ctx.lineTo(c.x, c.y + 7 + bob); ctx.closePath(); ctx.fill();
+        // Vertical wooden slats + brass padlock
+        ctx.strokeStyle = '#c48a46'; ctx.lineWidth = 3;
+        for (let bx = c.x - 16; bx <= c.x + 16; bx += 8) {
+          ctx.beginPath(); ctx.moveTo(bx, c.y - 20); ctx.lineTo(bx, c.y + 18); ctx.stroke();
+        }
+        rrect(ctx, c.x + 12, c.y - 2, 10, 11, 2.5, '#ffbe3d', '#4d2b06', 1.4);
+        this.drawPillTag(ctx, c.x, c.y - 34, near ? `[E] FREE ${c.name.toUpperCase()}!` : `CAGED ${c.name.toUpperCase()} [E]`, near ? '#52e087' : '#ffbe3d', '#1c1006');
+      } else {
+        // Rescued miniature turkey pal flapping in V-formation behind Barnaby!
+        const hop = Math.abs(Math.sin(c.hopPhase + time * 4)) * 9;
+        const fy = c.py - hop;
+        oval(ctx, c.px, c.py + 15, 14, 5.5, 0, 'rgba(0,0,0,0.26)');
+        for (let i = -2; i <= 2; i++) {
+          oval(ctx, c.px - 11, fy - 2 + i * 3.1, 10, 4, i * 0.28 - 0.15, i % 2 === 0 ? '#e67824' : '#ffbe3d', '#3a1608', 1.3);
+        }
+        dot(ctx, c.px, fy, 13, '#a8471c', '#2b1006', 2);
+        dot(ctx, c.px + 9, fy - 8, 7.6, '#c45522', '#2b1006', 1.8);
+        dot(ctx, c.px + 11.5, fy - 9, 2.8, '#fff');
+        dot(ctx, c.px + 12.2, fy - 9, 1.4, '#120a06');
+        ctx.fillStyle = '#ffd036';
+        ctx.beginPath(); ctx.moveTo(c.px + 15, fy - 8); ctx.lineTo(c.px + 22, fy - 5.5); ctx.lineTo(c.px + 15, fy - 3); ctx.closePath(); ctx.fill();
+        dot(ctx, c.px + 14.5, fy - 2, 2.6, '#e03131');
+      }
+    }
+    ctx.restore();
+  }
+
+  drawWindScent(ctx, windScent, camX, viewW, viewH, time) {
+    if (!windScent) return;
+    ctx.save();
+    // Subtle translucent autumn wind ribbons drifting across the scene
+    ctx.strokeStyle = 'rgba(255, 246, 214, 0.24)';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    const dir = windScent.windX;
+    for (let i = 0; i < 6; i++) {
+      const rx = ((i * 255 + time * dir * (95 + i * 14) - camX * 0.6) % (viewW + 180) + (viewW + 180)) % (viewW + 180) - 90;
+      const ry = 175 + ((i * 93) % (viewH - 290));
+      const len = 58 + (i % 3) * 24;
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.quadraticCurveTo(rx + dir * len * 0.5, ry - 9, rx + dir * len, ry + 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // World-space scent wisps drifting downwind of Barnaby
+    ctx.save();
+    ctx.translate(-camX, 0);
+    for (const p of windScent.scentPuffs) {
+      const alpha = Math.max(0, 1 - p.age / p.maxAge) * 0.28;
+      ctx.strokeStyle = `rgba(255, 224, 150, ${alpha.toFixed(3)})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0.2, Math.PI * 1.45);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   drawPillTag(ctx, x, y, text, bg, fg) {
     ctx.save();
     ctx.font = 'bold 12px Consolas, monospace';

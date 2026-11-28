@@ -12,16 +12,17 @@
 
     <header id="hud-bar">
       <div class="hud-group">
-        <div class="hud-pill stage-pill">
-          <span id="hud-stage">STAGE 1 · AUTUMN BARNYARD</span>
-        </div>
+        <div class="hud-pill stage-pill"><span id="hud-stage">STAGE 1 · AUTUMN BARNYARD</span></div>
         <div class="hud-pill hearts-pill" id="hud-hearts" aria-label="Lives"></div>
+        <div class="hud-pill alarm-pill alarm-calm" id="hud-alarm">ALARM: CALM</div>
+        <div class="hud-pill flock-pill" id="hud-flock">FLOCK 0/2</div>
+        <div class="hud-pill route-pill" id="hud-route">WIND &rarr; 12kt</div>
         <div class="hud-pill perk-pill hidden" id="hud-perk">PERK: GREASED FEATHERS</div>
       </div>
 
       <div class="hud-group center-progress">
         <div class="dist-meta">
-          <span id="hud-dist-label">ESCAPE DISTANCE</span>
+          <span id="hud-dist-label">ESCAPE</span>
           <span id="hud-dist-val">0 / 280m</span>
         </div>
         <div class="dist-track">
@@ -37,7 +38,7 @@
           <span id="hud-combo" class="combo-tag">x1</span>
         </div>
         <div class="hud-pill acorn-pill" title="Press Q to toss an Acorn Decoy Lure">
-          <span class="mini-label">LURE [Q]</span>
+          <span class="mini-label">LURE</span>
           <strong id="hud-acorns">3</strong>
         </div>
         <div class="hud-pill dash-pill">
@@ -54,15 +55,15 @@
     <footer id="controls-footer">
       <span><b>WASD / Arrows</b> Run</span>
       <span><b>Space</b> Flutter-Jump</span>
-      <span><b>Shift / Click</b> Feather-Dash</span>
-      <span><b>E</b> Hide in Cover</span>
-      <span><b>Q</b> Acorn Decoy</span>
+      <span><b>Shift / Click</b> Dash</span>
+      <span><b>E</b> Hide / Free Flock</span>
+      <span><b>Q</b> Acorn Lure</span>
       <span><b>R</b> Restart</span>
     </footer>
 
     <section id="title-overlay" class="overlay-screen hidden">
       <div class="title-hero-crest">
-        <div class="autumn-badge">THANKSGIVING BREAKOUT · 4-STAGE STEALTH &amp; CHASE ARCADE</div>
+        <div class="autumn-badge">THANKSGIVING BREAKOUT · 4-STAGE TACTICAL STEALTH &amp; CHASE</div>
         <h1>PLUCK &amp; RUN</h1>
         <div class="title-sub">THE GREAT GOBBLE ESCAPE</div>
       </div>
@@ -74,10 +75,10 @@
 
         <div class="title-deck-footer">
           <div class="mechanic-chips">
-            <div class="chip"><strong>HIDE [E]</strong> Haystacks &amp; crates</div>
-            <div class="chip"><strong>LURE [Q]</strong> Acorn sound decoy</div>
-            <div class="chip"><strong>JUMP [SPACE]</strong> Leap knives &amp; gravy</div>
-            <div class="chip"><strong>DASH [SHIFT]</strong> Burst feathers</div>
+            <div class="chip"><strong>HIDE &amp; FREE [E]</strong> Cover &amp; caged flock pals</div>
+            <div class="chip"><strong>LURE [Q]</strong> Acorn decoy cools Alarm</div>
+            <div class="chip"><strong>WIND &amp; ALARM</strong> Tailwinds &amp; Lockdown AI</div>
+            <div class="chip"><strong>ROUTE FORKS</strong> Smokehouse 2x vs Creek</div>
           </div>
 
           <div class="title-actions">
@@ -101,6 +102,10 @@
         <p id="end-flavor" class="end-flavor"></p>
         <div id="end-stats" class="stats-grid"></div>
         <div id="end-feats" class="feats-row"></div>
+        <div id="route-picker" class="route-picker hidden">
+          <div class="perk-picker-label">CHOOSE NEXT ESCAPE ROUTE FORK:</div>
+          <div id="route-cards" class="route-cards"></div>
+        </div>
         <div id="perk-picker" class="perk-picker hidden">
           <div class="perk-picker-label">CHOOSE AN ESCAPE PERK FOR THE NEXT STAGE:</div>
           <div id="perk-cards" class="perk-cards"></div>

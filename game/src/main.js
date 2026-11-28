@@ -1,5 +1,5 @@
 // Pluck & Run: The Great Gobble Escape — main loop, 4-stage campaign, raycast stealth,
-// Acorn Decoy Lures ([Q]), between-stage Escape Perks, procedural folk audio, and deterministic shot hooks.
+// Acorn Decoys, Route Forks, Farm Alarm Escalation, Wind/Scent Trails, Flock Rescue, and Escape Perks.
 
 import { STAGES, WORLD_HEIGHT } from './levels/stages.js';
 import { TurkeyPlayer } from './entities/turkey.js';
@@ -7,6 +7,10 @@ import { FarmerAI } from './entities/farmer.js';
 import { HazardManager } from './entities/hazards.js';
 import { AcornLureSystem } from './systems/acorn-lure.js';
 import { PerkRegistry, evaluateStageFeats, computeStarRating } from './systems/escape-perks.js';
+import { ESCAPE_ROUTES, RouteChoiceDirector } from './systems/route-choice.js';
+import { AlarmDirector } from './systems/alarm-director.js';
+import { WindScentSystem } from './systems/wind-scent.js';
+import { FlockRescueSystem } from './systems/flock-rescue.js';
 import { AutumnSceneRenderer } from './render/art-scene.js';
 import {
   drawFarmerVisionCone,
@@ -21,6 +25,7 @@ import {
   drawFarmyardAtmosphere,
   drawCornfieldAtmosphere,
   drawBarnAtmosphere,
+  drawAlarmOverlay,
 } from './render/lighting.js';
 import { ScoreHud } from './hud/score-hud.js';
 import { BarnyardSfx } from './audio/barnyard-sfx.js';
@@ -42,6 +47,10 @@ class GobbleEscapeGame {
     this.hazards = new HazardManager();
     this.lures = new AcornLureSystem();
     this.perks = new PerkRegistry();
+    this.routes = new RouteChoiceDirector();
+    this.alarm = new AlarmDirector();
+    this.windScent = new WindScentSystem();
+    this.flock = new FlockRescueSystem();
     this.farmers = [];
 
     this.stageIdx = 0;
@@ -59,7 +68,7 @@ class GobbleEscapeGame {
     this.toastText = '';
     this.toastKind = '';
     this.toastTimer = 0;
-    this.mode = 'TITLE'; // TITLE | PLAY | END
+    this.mode = 'TITLE';
     this.endOutcome = null;
     this.shotFrozen = false;
     this.keys = new Set();
@@ -82,6 +91,20 @@ class GobbleEscapeGame {
     requestAnimationFrame((ts) => this.loop(ts));
   }
 
+  getCombinedMods() {
+    const base = this.routes.applyToModifiers(this.perks.computeModifiers());
+    const am = this.alarm.getMultipliers();
+    const windBoost = this.windScent.getTailwindBoost(this.turkey.facing, this.turkey.z > 4 || this.turkey.dashTimer > 0);
+    return {
+      ...base,
+      visionMult: base.visionMult * am.visionMult,
+      farmerSpeedMult: am.speedMult,
+      ovenTempo: base.ovenTempoMult * am.ovenTempo,
+      knifeTempo: base.knifeTempoMult * am.knifeTempo,
+      windBoost,
+    };
+  }
+
   renderStageButtons() {
     this.bestScoreEl.textContent = `BEST: ${this.bestScore.toLocaleString('en-US')}`;
     this.stageSelectorEl.innerHTML = '';
@@ -89,11 +112,7 @@ class GobbleEscapeGame {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `stage-btn${idx === this.stageIdx ? ' selected' : ''}`;
-      btn.innerHTML = `
-        <div class="s-num">${s.code} · ${s.distanceMeters}m</div>
-        <h3>${s.name}</h3>
-        <p>${s.description}</p>
-      `;
+      btn.innerHTML = `<div class="s-num">${s.code} · ${s.distanceMeters}m</div><h3>${s.name}</h3><p>${s.description}</p>`;
       btn.addEventListener('click', () => {
         this.stageIdx = idx;
         this.renderStageButtons();
@@ -105,12 +124,9 @@ class GobbleEscapeGame {
 
   bindInputs() {
     window.addEventListener('resize', () => this.handleResize());
-
     window.addEventListener('keydown', (e) => {
       this.sfx.unlock();
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
-        e.preventDefault();
-      }
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
       this.keys.add(e.code);
       if (e.repeat) return;
 
@@ -125,54 +141,64 @@ class GobbleEscapeGame {
       }
       if (this.mode !== 'PLAY') return;
 
-      const mods = this.perks.computeModifiers();
+      const mods = this.getCombinedMods();
       if (e.code === 'Space') {
         this.turkey.triggerJump(this.sfx, mods, (x, y, c) => this.hazards.spawnFeathers(x, y, c));
       } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
         this.turkey.triggerDash(this.sfx, (x, y, c) => this.hazards.spawnFeathers(x, y, c));
       } else if (e.code === 'KeyE' || e.code === 'KeyC') {
-        this.turkey.toggleHide(this.stage.hidingSpots, this.sfx);
+        const freed = this.flock.tryRescue(this.turkey, this.sfx);
+        if (freed) {
+          const pts = Math.round(500 * mods.scoreMult);
+          this.score += pts;
+          this.hazards.spawnCelebration(freed.x, freed.y, 14);
+          this.hazards.spawnPopup(freed.x, freed.y - 34, `+${pts} FREED ${freed.name.toUpperCase()}!`, '#52e087');
+          this.showToast(`RESCUED ${freed.name.toUpperCase()}! +1 FLOCK SHIELD GRANTED!`, 'stealth', 1.6);
+        } else {
+          this.turkey.toggleHide(this.stage.hidingSpots, this.sfx);
+        }
       } else if (e.code === 'KeyQ') {
         if (this.lures.toss(this.turkey, this.stage, this.sfx)) {
           this.luresUsed += 1;
-          this.showToast('ACORN DECOY TOSSED! LURING FARMER JED!', 'warn', 1.2);
+          this.alarm.cool(18);
+          this.showToast('ACORN DECOY TOSSED! LURING FARMER & COOLING ALARM!', 'warn', 1.2);
         } else {
           this.showToast('NO ACORN LURES LEFT THIS STAGE', 'warn', 0.9);
         }
       }
     });
 
-    window.addEventListener('keyup', (e) => {
-      this.keys.delete(e.code);
-    });
+    window.addEventListener('keyup', (e) => { this.keys.delete(e.code); });
 
     this.canvas.addEventListener('mousedown', (e) => {
       if (this.mode !== 'PLAY') return;
       this.sfx.unlock();
-      const mods = this.perks.computeModifiers();
-      if (e.button === 0) {
-        this.turkey.triggerDash(this.sfx, (x, y, c) => this.hazards.spawnFeathers(x, y, c));
-      } else if (e.button === 2) {
-        this.turkey.triggerJump(this.sfx, mods, (x, y, c) => this.hazards.spawnFeathers(x, y, c));
-      }
+      const mods = this.getCombinedMods();
+      if (e.button === 0) this.turkey.triggerDash(this.sfx, (x, y, c) => this.hazards.spawnFeathers(x, y, c));
+      else if (e.button === 2) this.turkey.triggerJump(this.sfx, mods, (x, y, c) => this.hazards.spawnFeathers(x, y, c));
     });
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
     document.getElementById('btn-play').addEventListener('click', () => {
       this.sfx.unlock();
       this.perks.reset();
+      this.routes.reset();
       this.startStage(this.stageIdx);
     });
     document.getElementById('btn-menu').addEventListener('click', () => this.showTitle());
     document.getElementById('btn-restart').addEventListener('click', () => this.startStage(this.stageIdx));
     document.getElementById('btn-next-stage').addEventListener('click', () => {
-      if (this.endOutcome === 'escaped' && this.pendingPerkId) {
-        this.perks.addPerk(this.pendingPerkId);
-        this.pendingPerkId = null;
+      if (this.endOutcome === 'escaped') {
+        if (this.pendingPerkId) {
+          this.perks.addPerk(this.pendingPerkId);
+          this.pendingPerkId = null;
+        }
+        this.routes.commitPending();
       }
       const next = this.endOutcome === 'escaped' ? (this.stageIdx + 1) % STAGES.length : this.stageIdx;
       if (next === 0 && this.endOutcome === 'escaped') {
         this.perks.reset();
+        this.routes.reset();
       }
       this.stageIdx = next;
       this.renderStageButtons();
@@ -180,8 +206,7 @@ class GobbleEscapeGame {
     });
     this.btnMute.addEventListener('click', () => {
       this.sfx.unlock();
-      const on = this.sfx.toggle();
-      this.btnMute.textContent = on ? 'SFX' : 'MUTE';
+      this.btnMute.textContent = this.sfx.toggle() ? 'SFX' : 'MUTE';
     });
   }
 
@@ -199,13 +224,14 @@ class GobbleEscapeGame {
   loadStage(index, resetScore = false) {
     this.stageIdx = index;
     this.stage = STAGES[index];
-    const mods = this.perks.computeModifiers();
+    const mods = this.routes.applyToModifiers(this.perks.computeModifiers());
     this.turkey.reset(this.stage.spawn.x, this.stage.spawn.y, mods);
     this.hazards.loadStage(this.stage);
+    this.flock.loadStage(this.stage);
+    this.alarm.reset();
+    this.windScent.reset();
     this.lures.reset(3 + mods.bonusAcorns);
-    this.farmers = this.stage.farmers.map(
-      (spec) => new FarmerAI(spec, this.stage.farmerSpeed, this.stage.farmerVision),
-    );
+    this.farmers = this.stage.farmers.map((spec) => new FarmerAI(spec, this.stage.farmerSpeed, this.stage.farmerVision));
     if (resetScore) {
       this.score = 0;
       this.combo = 1;
@@ -245,43 +271,53 @@ class GobbleEscapeGame {
     this.toastTimer = duration;
   }
 
+  handleDamageOrShield(reason) {
+    if (this.flock.consumeShield()) {
+      this.turkey.invulnTimer = 1.4;
+      this.turkey.vz = 260;
+      this.hazards.spawnFeathers(this.turkey.x, this.turkey.y - this.turkey.z, 12);
+      this.hazards.spawnPopup(this.turkey.x, this.turkey.y - 54, 'FLOCK SHIELD SAVED!', '#52e087');
+      this.showToast('RESCUED FLOCK PAL BLOCKED THE HIT!', 'stealth', 1.4);
+      return false;
+    }
+    const tookHit = this.turkey.takeHit(reason, this.sfx, (x, y, c) => this.hazards.spawnFeathers(x, y, c));
+    if (tookHit) {
+      this.combo = 1;
+      this.shakeTimer = 0.34;
+      this.alarm.spike(30);
+    }
+    return tookHit;
+  }
+
   finishRun(outcome, reason = '') {
     this.mode = 'END';
     this.endOutcome = outcome;
     this.sfx.setChaseIntensity(false);
 
     if (outcome === 'escaped') {
-      this.score += 1000 + this.turkey.lives * 300;
+      const routeMult = this.routes.getActiveRoute().scoreMult;
+      this.score += Math.round((1000 + this.turkey.lives * 300 + this.flock.rescuedCount * 400) * routeMult);
       for (const f of this.farmers) f.defeated = true;
       this.hazards.spawnCelebration(this.turkey.x, this.turkey.y - this.turkey.z, 28);
       this.sfx.playVictory();
     }
     if (this.score > this.bestScore) {
       this.bestScore = this.score;
-      try {
-        localStorage.setItem('pluck_run_best', String(this.bestScore));
-      } catch {}
+      try { localStorage.setItem('pluck_run_best', String(this.bestScore)); } catch {}
     }
 
     const escaped = outcome === 'escaped';
-    const stars = computeStarRating({
-      escaped,
-      lives: this.turkey.lives,
-      maxLives: this.turkey.maxLives,
-      score: this.score,
-    });
+    const stars = computeStarRating({ escaped, lives: this.turkey.lives, maxLives: this.turkey.maxLives, score: this.score });
     const rank = !escaped ? 'F' : stars === 3 ? 'S' : stars === 2 ? 'A' : 'B';
 
     document.getElementById('end-kicker').textContent = escaped
-      ? `${this.stage.code} CLEARED · FREEDOM ACHIEVED`
+      ? `${this.stage.code} CLEARED · ${this.routes.getActiveRoute().badge}`
       : `${this.stage.code} · THANKSGIVING DINNER ALERT`;
     document.getElementById('end-title').textContent = escaped
       ? (this.stageIdx === STAGES.length - 1 ? 'ESCAPED TO THE PINE WOODS!' : `ESCAPED ${this.stage.name.toUpperCase()}!`)
       : 'CAUGHT FOR DINNER!';
-
     document.getElementById('end-stars').innerHTML = [1, 2, 3]
-      .map((n) => `<span class="${n <= stars ? 'star-on' : 'star-off'}">&#9733;</span>`)
-      .join('');
+      .map((n) => `<span class="${n <= stars ? 'star-on' : 'star-off'}">&#9733;</span>`).join('');
 
     const seal = document.getElementById('end-rank');
     seal.textContent = rank;
@@ -290,24 +326,21 @@ class GobbleEscapeGame {
     const flavor = document.getElementById('end-flavor');
     flavor.classList.toggle('caught', !escaped);
     flavor.textContent = escaped
-      ? `Barnaby outwitted ${this.stage.theme === 'kitchen' ? 'Chef Jed' : 'Farmer Jed'} with stealth, acorn decoys, and airborne close shaves to reach the ${this.stage.exitLabel}!`
-      : `${reason || 'Farmer Jed cornered Barnaby before the exit!'}. Use [E] to hide, [Q] to toss an Acorn Decoy, [SPACE] to vault knives, and [SHIFT] to feather-dash.`;
+      ? `Barnaby & ${this.flock.rescuedCount} rescued flock pals outwitted ${this.stage.theme === 'kitchen' ? 'Chef Jed' : 'Farmer Jed'} through ${this.alarm.peakTier} alarm to reach the ${this.stage.exitLabel}!`
+      : `${reason || 'Farmer Jed cornered Barnaby before the exit!'}. Hide [E], free caged flock pals [E] for a shield, toss Acorn Decoys [Q], and vault knives [SPACE].`;
 
-    const distFrac = escaped
-      ? 1
-      : Math.min(1, (this.turkey.x - this.stage.spawn.x) / (this.stage.length - this.stage.spawn.x - 50));
+    const distFrac = escaped ? 1 : Math.min(1, (this.turkey.x - this.stage.spawn.x) / (this.stage.length - this.stage.spawn.x - 50));
     const meters = Math.round(distFrac * this.stage.distanceMeters);
     const stats = [
       { k: 'FINAL SCORE', v: this.score.toLocaleString('en-US'), cls: 'gold' },
+      { k: 'FLOCK SAVED', v: `${this.flock.rescuedCount} / ${this.flock.cages.length}`, cls: this.flock.rescuedCount >= 2 ? 'good' : 'gold' },
+      { k: 'PEAK ALARM', v: this.alarm.peakTier, cls: this.alarm.peakTier === 'LOCKDOWN' ? 'bad' : 'good' },
       { k: 'DISTANCE', v: `${meters} / ${this.stage.distanceMeters}m`, cls: escaped ? 'good' : 'bad' },
-      { k: 'LIVES LEFT', v: `${this.turkey.lives} / ${this.turkey.maxLives}`, cls: this.turkey.lives > 0 ? 'good' : 'bad' },
-      { k: 'CORN & BERRIES', v: String(this.cornCollected), cls: 'gold' },
       { k: 'CLOSE SHAVES', v: String(this.nearMisses), cls: 'good' },
       { k: 'ESCAPE TIME', v: `${this.stageTime.toFixed(1)}s`, cls: '' },
     ];
     document.getElementById('end-stats').innerHTML = stats
-      .map((s) => `<div class="stat-tile"><div class="k">${s.k}</div><div class="v ${s.cls}">${s.v}</div></div>`)
-      .join('');
+      .map((s) => `<div class="stat-tile"><div class="k">${s.k}</div><div class="v ${s.cls}">${s.v}</div></div>`).join('');
 
     const feats = evaluateStageFeats({
       escaped,
@@ -317,16 +350,35 @@ class GobbleEscapeGame {
       luresUsed: this.luresUsed,
       cornCollected: this.cornCollected,
       stageTime: this.stageTime,
+      rescuedCount: this.flock.rescuedCount,
+      peakAlarm: this.alarm.peakTier,
     });
     document.getElementById('end-feats').innerHTML = feats
-      .map((ft) => `<span class="feat-pill ${ft.tone}">&#9733; ${ft.label}</span>`)
-      .join('');
+      .map((ft) => `<span class="feat-pill ${ft.tone}">&#9733; ${ft.label}</span>`).join('');
 
-    // Between-stage Escape Perk selector on Stages 1-3 clear
+    // Between-stage Escape Route Fork + Escape Perk selectors on Stages 1-3 clear
+    const routePickerEl = document.getElementById('route-picker');
+    const routeCardsEl = document.getElementById('route-cards');
     const pickerEl = document.getElementById('perk-picker');
     const cardsEl = document.getElementById('perk-cards');
     const activeLineEl = document.getElementById('active-perks-line');
     if (escaped && this.stageIdx < STAGES.length - 1) {
+      routeCardsEl.innerHTML = '';
+      for (const r of ESCAPE_ROUTES) {
+        const rb = document.createElement('button');
+        rb.type = 'button';
+        rb.className = `route-btn${r.id === this.routes.pendingRouteId ? ' chosen' : ''}`;
+        rb.innerHTML = `<div class="p-tag">${r.tag}</div><div class="p-name">${r.name}</div><div class="p-desc">${r.short}</div>`;
+        rb.addEventListener('click', () => {
+          this.routes.selectPending(r.id);
+          this.sfx.playPerkSelect();
+          routeCardsEl.querySelectorAll('.route-btn').forEach((n) => n.classList.remove('chosen'));
+          rb.classList.add('chosen');
+        });
+        routeCardsEl.appendChild(rb);
+      }
+      routePickerEl.classList.remove('hidden');
+
       const choices = this.perks.pickOfferChoices(this.stageIdx);
       this.pendingPerkId = choices[0]?.id || null;
       cardsEl.innerHTML = '';
@@ -334,11 +386,7 @@ class GobbleEscapeGame {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = `perk-btn${perk.id === this.pendingPerkId ? ' chosen' : ''}`;
-        b.innerHTML = `
-          <div class="p-tag">${perk.tag}</div>
-          <div class="p-name">${perk.name}</div>
-          <div class="p-desc">${perk.short}</div>
-        `;
+        b.innerHTML = `<div class="p-tag">${perk.tag}</div><div class="p-name">${perk.name}</div><div class="p-desc">${perk.short}</div>`;
         b.addEventListener('click', () => {
           this.pendingPerkId = perk.id;
           this.sfx.playPerkSelect();
@@ -349,12 +397,13 @@ class GobbleEscapeGame {
       }
       pickerEl.classList.remove('hidden');
     } else {
+      routePickerEl.classList.add('hidden');
       pickerEl.classList.add('hidden');
     }
 
     const active = this.perks.getActivePerks();
     if (active.length > 0) {
-      activeLineEl.textContent = `ACTIVE PERKS: ${active.map((p) => p.name.toUpperCase()).join(' · ')}`;
+      activeLineEl.textContent = `ROUTE: ${this.routes.getActiveRoute().badge} · PERKS: ${active.map((p) => p.name.toUpperCase()).join(' · ')}`;
       activeLineEl.classList.remove('hidden');
     } else {
       activeLineEl.classList.add('hidden');
@@ -364,28 +413,23 @@ class GobbleEscapeGame {
     nextBtn.textContent = escaped
       ? (this.stageIdx < STAGES.length - 1 ? 'NEXT STAGE >>' : 'PLAY FROM STAGE 1')
       : 'TRY AGAIN';
-
     this.endOverlay.classList.remove('hidden');
   }
 
-  // Deterministic live-rendered 1280x768 scenes for real Chrome screenshot capture
   applyDeterministicShot(shot) {
     this.shotFrozen = true;
     this.titleOverlay.classList.add('hidden');
     this.endOverlay.classList.add('hidden');
 
     if (shot === 'kitchen') {
-      // COVER SHOT: Stage 4 Thanksgiving Kitchen peak chase!
-      // Chef Jed in white toque with raycast-occluded red sight cone wrapping behind butcher counter,
-      // roaring 450F & 425F ovens with ZERO HUD overlap, THANKSGIVING MENU chalkboard on upper wall,
-      // Barnaby mid-vault over a sweeping carving knife with +480 CLOSE SHAVE! popup & Freedom Window ahead!
       document.getElementById('game-root').classList.remove('mode-title');
       this.perks.reset();
       this.perks.addPerk('greased-feathers');
+      this.routes.setRoute('smokehouse');
       this.loadStage(3, false);
       this.mode = 'PLAY';
-      this.score = 5480;
-      this.combo = 4;
+      this.score = 6840;
+      this.combo = 5;
       this.cornCollected = 18;
       this.nearMisses = 7;
       this.lures.acornsLeft = 2;
@@ -396,9 +440,12 @@ class GobbleEscapeGame {
       this.turkey.z = 54;
       this.turkey.facing = 1;
       this.turkey.dashTimer = 0.16;
-      this.turkey.dashStamina = 0.76;
+      this.turkey.dashStamina = 0.78;
       this.turkey.emote = 'GOBBLE!!';
       this.turkey.emoteTimer = 1.0;
+
+      this.alarm.setDeterministic(86);
+      this.flock.setDeterministicRescued(2, this.turkey.x, this.turkey.y, this.turkey.z);
 
       const chef = this.farmers[2];
       chef.x = 2665;
@@ -418,13 +465,13 @@ class GobbleEscapeGame {
       this.hazards.spawnDeterministicFeathers(2990, 354, 12);
       this.hazards.spawnDeterministicEmbers(2930, 595, -1, 12);
       this.hazards.spawnDeterministicEmbers(3220, 198, 1, 12);
-      this.hazards.spawnPopup(2960, 344, '+480 CLOSE SHAVE!', '#52e087');
+      this.hazards.spawnPopup(2945, 368, '+960 CLOSE SHAVE!', '#52e087');
       this.camX = Math.max(0, this.stage.length - 1280);
     } else if (shot === 'title') {
-      // Unobstructed sunlit storybook Title Banner + open center Barnaby vs Farmer Jed standoff + 4-stage deck
       this.perks.reset();
+      this.routes.reset();
       this.loadStage(0, false);
-      this.bestScore = 7840;
+      this.bestScore = 11420;
       this.simTime = 3.2;
       this.turkey.x = 405;
       this.turkey.y = 352;
@@ -433,6 +480,7 @@ class GobbleEscapeGame {
       this.turkey.dashTimer = 0.12;
       this.turkey.emote = 'GOBBLE!!';
       this.turkey.emoteTimer = 1.0;
+      this.windScent.setDeterministic(1, 14, 405, 352);
       this.farmers[0].x = 855;
       this.farmers[0].y = 352;
       this.farmers[0].angle = Math.PI - 0.04;
@@ -443,15 +491,14 @@ class GobbleEscapeGame {
       this.showTitle();
       this.shotFrozen = true;
     } else if (shot === 'farmyard') {
-      // Stage 1 Stealth Showcase: Barnaby peeking from golden haystack, Acorn Decoy (*CLACK!*) luring
-      // Farmer Jed whose raycast-occluded golden lantern cone casts a crisp shadow behind the wooden fence!
       document.getElementById('game-root').classList.remove('mode-title');
       this.perks.reset();
+      this.routes.setRoute('creek');
       this.loadStage(0, false);
       this.mode = 'PLAY';
-      this.score = 1920;
+      this.score = 2460;
       this.combo = 3;
-      this.lures.acornsLeft = 2;
+      this.lures.acornsLeft = 4;
       this.simTime = 2.4;
 
       const spot = this.stage.hidingSpots[2];
@@ -460,6 +507,12 @@ class GobbleEscapeGame {
       this.turkey.hiddenIn = spot;
       this.turkey.dashStamina = 0.94;
 
+      this.alarm.setDeterministic(44);
+      this.windScent.setDeterministic(1, 14, spot.x, spot.y);
+      this.flock.cages[0].freed = false;
+      this.flock.cages[0].x = 1480;
+      this.flock.cages[0].y = 512;
+
       const f = this.farmers[0];
       f.x = 855;
       f.y = 422;
@@ -467,7 +520,6 @@ class GobbleEscapeGame {
       f.state = 'INVESTIGATE';
       f.shout = 'WHAT WAS THAT?';
 
-      // Keep off-screen patrolling farmer cleanly beyond viewport right edge
       this.farmers[1].x = 2420;
       this.farmers[1].y = 400;
 
@@ -479,14 +531,13 @@ class GobbleEscapeGame {
       this.hazards.spawnDeterministicEmbers(1520, 198, 1, 10);
       this.camX = 695;
     } else if (shot === 'escaped') {
-      // Stage 4 Victory End Screen: S-Rank, 3 Gold Stars, Unlockable Feats, Active Perks on left;
-      // Barnaby leaping into the moonlit Pine Woods + defeated Chef Jed's popping white toque on right!
       document.getElementById('game-root').classList.remove('mode-title');
       this.perks.reset();
       this.perks.addPerk('greased-feathers');
       this.perks.addPerk('double-flutter');
+      this.routes.setRoute('smokehouse');
       this.loadStage(3, false);
-      this.score = 5480;
+      this.score = 6840;
       this.combo = 5;
       this.cornCollected = 24;
       this.nearMisses = 9;
@@ -500,7 +551,8 @@ class GobbleEscapeGame {
       this.turkey.emote = 'FREE AT LAST!';
       this.turkey.emoteTimer = 2.0;
 
-      // Mark kitchen pickups already collected on Barnaby's S-rank victory sprint
+      this.alarm.setDeterministic(88);
+      this.flock.setDeterministicRescued(2, this.turkey.x, this.turkey.y, this.turkey.z);
       for (const p of this.hazards.pickups) p.collected = true;
 
       const chef = this.farmers[2];
@@ -554,40 +606,43 @@ class GobbleEscapeGame {
         if (this.toastTimer === 0) this.toastText = '';
       }
 
-      const mods = this.perks.computeModifiers();
+      const mods = this.getCombinedMods();
       const input = this.sampleMoveInput();
       this.turkey.update(dt, input, this.stage, (x, y, c) => this.hazards.spawnFeathers(x, y, c), mods);
+      this.flock.update(dt, this.turkey);
+      if (this.stage.theme === 'farmyard' || this.stage.theme === 'cornfield') {
+        this.windScent.update(dt, this.simTime, this.turkey, this.farmers);
+      }
 
       this.lures.update(dt, this.farmers, this.sfx, (lx, ly) => {
-        this.score += 100;
-        this.hazards.spawnPopup(lx, ly - 32, '+100 DISTRACTED!', '#ffbe3d');
+        const pts = Math.round(100 * mods.scoreMult);
+        this.score += pts;
+        this.alarm.cool(12);
+        this.hazards.spawnPopup(lx, ly - 32, `+${pts} DISTRACTED!`, '#ffbe3d');
       });
 
       let anyChasing = false;
       for (const farmer of this.farmers) {
         const caught = farmer.update(dt, this.turkey, this.stage, this.sfx, mods);
         if (farmer.state === 'CHASE') anyChasing = true;
-        if (caught) {
-          const tookHit = this.turkey.takeHit('CAUGHT BY FARMER JED', this.sfx, (x, y, c) => this.hazards.spawnFeathers(x, y, c));
-          if (tookHit) {
-            this.combo = 1;
-            this.shakeTimer = 0.32;
-            this.showToast('FARMER JED GRABBED A FEATHER! RUN!', 'danger', 1.4);
-          }
+        if (caught && this.handleDamageOrShield('CAUGHT BY FARMER JED')) {
+          this.showToast('FARMER JED GRABBED A FEATHER! RUN!', 'danger', 1.4);
         }
       }
-      this.sfx.setChaseIntensity(anyChasing);
+      this.alarm.update(dt, this.turkey, this.farmers);
+      this.sfx.setChaseIntensity(anyChasing || this.alarm.tier === 'LOCKDOWN');
 
       this.hazards.update(dt, this.simTime, this.turkey, this.sfx, {
         onHit: (src) => {
           this.combo = 1;
           this.shakeTimer = 0.35;
+          this.alarm.spike(25);
           this.showToast(`OUCH! HIT BY ${src}!`, 'danger', 1.4);
         },
         onNearMiss: () => {
           this.nearMisses++;
           this.combo = Math.min(8, this.combo + 1);
-          const pts = 120 * this.combo;
+          const pts = Math.round(120 * this.combo * mods.scoreMult);
           this.score += pts;
           this.hazards.spawnPopup(this.turkey.x, this.turkey.y - this.turkey.z - 52, `+${pts} CLOSE SHAVE!`, '#52e087');
           this.showToast(`CLOSE SHAVE! +${pts}`, 'stealth', 1.1);
@@ -595,11 +650,11 @@ class GobbleEscapeGame {
         onPickup: (p) => {
           this.cornCollected++;
           this.combo = Math.min(8, this.combo + 1);
-          const pts = (p.kind === 'cranberry' ? 300 : 150) * this.combo;
+          const pts = Math.round((p.kind === 'cranberry' ? 300 : 150) * this.combo * mods.scoreMult);
           this.score += pts;
           this.hazards.spawnPopup(p.x, p.y - 24, `+${pts}`, p.kind === 'cranberry' ? '#ff7b98' : '#ffe56b');
         },
-      });
+      }, { ovenTempo: mods.ovenTempo, knifeTempo: mods.knifeTempo });
 
       if (this.turkey.lives <= 0) {
         this.finishRun('caught', this.turkey.lastHitReason);
@@ -622,6 +677,10 @@ class GobbleEscapeGame {
       combo: this.combo,
       acornsLeft: this.lures.acornsLeft,
       activePerks: this.perks.getActivePerks(),
+      alarm: this.alarm,
+      flock: this.flock,
+      route: this.routes.getActiveRoute(),
+      windScent: this.windScent,
       bannerText: this.toastText,
       bannerKind: this.toastKind,
       mode: this.mode,
@@ -643,10 +702,8 @@ class GobbleEscapeGame {
     const shakeY = this.shakeTimer > 0 ? (Math.random() - 0.5) * 14 : 0;
     ctx.translate(shakeX, shakeY);
 
-    // 1. Stage Background
     this.scene.drawBackground(ctx, this.stage, this.camX, worldViewW, WORLD_HEIGHT, this.simTime);
 
-    // 2. World-space Entities
     ctx.save();
     ctx.translate(-this.camX, 0);
 
@@ -655,6 +712,7 @@ class GobbleEscapeGame {
     }
     this.scene.drawWorldProps(ctx, this.stage, this.hazards, this.turkey, this.simTime);
     this.scene.drawAcornLures(ctx, this.lures.lures, this.simTime);
+    this.scene.drawFlockAndCages(ctx, this.flock, this.turkey, this.simTime);
 
     const isKitchen = this.stage.theme === 'kitchen';
     const actors = [
@@ -664,19 +722,16 @@ class GobbleEscapeGame {
     actors.sort((a, b) => a.y - b.y);
     for (const a of actors) a.draw();
 
-    for (const k of this.hazards.knives) {
-      drawCarvingKnife(ctx, k, this.simTime);
-    }
+    for (const k of this.hazards.knives) drawCarvingKnife(ctx, k, this.simTime);
     drawParticles(ctx, this.hazards.particles);
     drawFloatingPopups(ctx, this.hazards.floatingTexts);
     ctx.restore();
 
-    // 3. Drifting autumn maple leaves in outdoor stages & title
     if (this.stage.theme === 'farmyard' || this.stage.theme === 'cornfield' || this.mode === 'TITLE') {
+      this.scene.drawWindScent(ctx, this.windScent, this.camX, worldViewW, WORLD_HEIGHT, this.simTime);
       this.scene.drawFallingLeaves(ctx);
     }
 
-    // 4. Atmospheric hearth firelight, sunset cornfield glow, golden-hour sunbeams & vignette
     if (this.stage.theme === 'kitchen') {
       drawKitchenAtmosphere(ctx, this.stage, this.hazards.ovens, this.camX, worldViewW, WORLD_HEIGHT, this.simTime);
     } else if (this.stage.theme === 'cornfield') {
@@ -687,6 +742,7 @@ class GobbleEscapeGame {
       drawFarmyardAtmosphere(ctx, this.camX, worldViewW, WORLD_HEIGHT, this.simTime);
     }
 
+    if (this.mode === 'PLAY') drawAlarmOverlay(ctx, worldViewW, WORLD_HEIGHT, this.alarm);
     ctx.restore();
   }
 }
