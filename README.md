@@ -1,8 +1,8 @@
 # Pluck & Run: The Great Gobble Escape
 
 [![make.fun · turkey-run-game-01](https://make.fun/badge/turkey-run-game-01.svg)](https://make.fun/bounty/turkey-run-game-01?utm_source=github&utm_medium=readme&utm_campaign=turkey-run-game-01)
-[![rank](https://make.fun/badge/turkey-run-game-01/LeVietXuanKG/pluck-and-run-turkey-escape/rank.svg)](https://make.fun/bounty/turkey-run-game-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=turkey-run-game-01)
-[![reward](https://make.fun/badge/turkey-run-game-01/LeVietXuanKG/pluck-and-run-turkey-escape/reward.svg)](https://make.fun/bounty/turkey-run-game-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=turkey-run-game-01)
+[![rank](https://make.fun/badge/turkey-run-game-01/LeVietXuanKG/pluck-and-run-gobble-escape/rank.svg)](https://make.fun/bounty/turkey-run-game-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=turkey-run-game-01)
+[![reward](https://make.fun/badge/turkey-run-game-01/LeVietXuanKG/pluck-and-run-gobble-escape/reward.svg)](https://make.fun/bounty/turkey-run-game-01?utm_source=github&utm_medium=readme&utm_campaign=turkey-run-game-01)
 
 **Pluck & Run: The Great Gobble Escape** is a zero-dependency, hand-illustrated 2.5D HTML5 Canvas stealth-and-chase arcade game built for the [make.fun Turkey Escape Game bounty](https://make.fun/bounty/turkey-run-game-01). Play as **Barnaby the Turkey** breaking out across **4 escalating Thanksgiving stages** — from the sunlit **Autumn Barnyard** and sunset **Scarecrow Cornfield**, through the lantern-lit **Harvest Timber Barn**, to the roaring 450°F **Thanksgiving Kitchen**!
 
