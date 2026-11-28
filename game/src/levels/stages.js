@@ -107,7 +107,7 @@ export const STAGES = [
       { x: 2830, y: 405, mode: 'sweep', ampY: 200, speed: 3.4, phase: 0.6 },
       { x: 3280, y: 400, mode: 'throw', spanX: 340, speed: 2.4, phase: 0.2 },
     ],
-    gravySpills: [G(960, 360, 66, 30), G(1980, 335, 70, 32), G(3030, 425, 68, 30)],
+    gravySpills: [G(960, 360, 66, 30), G(1980, 335, 70, 32), G(3040, 472, 68, 30)],
     farmers: [
       { x: 820, y: 405, patrolA: [690, 250], patrolB: [1150, 545] },
       { x: 1920, y: 325, patrolA: [1640, 250], patrolB: [2240, 545] },

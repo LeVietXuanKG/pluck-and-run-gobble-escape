@@ -1,5 +1,5 @@
-// Live HUD sync: stage, lives, Farm Alarm tier, Flock Rescue counter, Route/Wind badge,
-// active perk tag, escape progress bar, score/combo, Acorn Lures, dash meter, and status banner.
+// Streamlined high-contrast HUD sync: stage badge, lives, Farm Alarm tier, Flock shield counter,
+// Route/Wind tag, escape progress track, score/combo, Acorn Lures, dash gauge, and status banner.
 
 export class ScoreHud {
   constructor() {
@@ -8,7 +8,6 @@ export class ScoreHud {
     this.alarmEl = document.getElementById('hud-alarm');
     this.flockEl = document.getElementById('hud-flock');
     this.routeEl = document.getElementById('hud-route');
-    this.perkEl = document.getElementById('hud-perk');
     this.distValEl = document.getElementById('hud-dist-val');
     this.distFillEl = document.getElementById('hud-dist-fill');
     this.scoreEl = document.getElementById('hud-score');
@@ -18,7 +17,7 @@ export class ScoreHud {
     this.bannerEl = document.getElementById('status-banner');
   }
 
-  update({ stage, turkey, farmers, score, combo, acornsLeft, activePerks, alarm, flock, route, windScent, bannerText, bannerKind, mode, endOutcome }) {
+  update({ stage, turkey, farmers, score, combo, acornsLeft, alarm, flock, route, windScent, bannerText, bannerKind, mode, endOutcome }) {
     this.stageEl.textContent = `${stage.code} · ${stage.name.toUpperCase()}`;
 
     let heartsHtml = '';
@@ -42,14 +41,6 @@ export class ScoreHud {
       this.routeEl.textContent = route ? route.badge : 'SMOKEHOUSE 2x';
     } else if (windScent) {
       this.routeEl.textContent = windScent.getLabel();
-    }
-
-    if (activePerks && activePerks.length > 0) {
-      const latest = activePerks[activePerks.length - 1];
-      this.perkEl.textContent = activePerks.length > 1 ? `${latest.name.toUpperCase()} +${activePerks.length - 1}` : latest.name.toUpperCase();
-      this.perkEl.classList.remove('hidden');
-    } else {
-      this.perkEl.classList.add('hidden');
     }
 
     const frac = (mode === 'END' && endOutcome === 'escaped')

@@ -1,4 +1,4 @@
-// Player entity: Barnaby the Turkey with responsive run, coyote/double flutter-jump,
+// Player entity: Barnaby the Turkey with responsive run, input-buffered coyote/double flutter-jump,
 // feather-dash, haystack/crate stealth, wind/perk hooks, and crisp comic feedback.
 
 import { WORLD_HEIGHT } from '../levels/stages.js';
@@ -11,6 +11,7 @@ export class TurkeyPlayer {
     this.radius = 22; this.facing = 1;
     this.maxLives = 3 + (mods?.bonusLives || 0); this.lives = this.maxLives;
     this.dashStamina = 1.0; this.dashTimer = 0; this.speedBoostTimer = 0; this.invulnTimer = 0;
+    this.jumpBufferTimer = 0; this.coyoteTimer = 0;
     this.airFlapsLeft = mods?.doubleJump ? 1 : 0;
     this.hiddenIn = null; this.nearHideSpot = null; this.inGravy = false;
     this.runCycle = 0; this.wingFlap = 0; this.emote = ''; this.emoteTimer = 0; this.lastHitReason = '';
@@ -18,17 +19,19 @@ export class TurkeyPlayer {
 
   triggerJump(sfx, mods = null, spawnFeathers = null) {
     if (this.hiddenIn) this.hiddenIn = null;
-    if (this.z <= 2) {
-      this.vz = 480; this.wingFlap = 1.0; this.airFlapsLeft = mods?.doubleJump ? 1 : 0;
+    if (this.z <= 4 || this.coyoteTimer > 0) {
+      this.vz = 485; this.wingFlap = 1.0; this.coyoteTimer = 0; this.jumpBufferTimer = 0;
+      this.airFlapsLeft = mods?.doubleJump ? 1 : 0;
       if (sfx) sfx.playFlap();
       return true;
     }
     if (this.airFlapsLeft > 0) {
-      this.airFlapsLeft -= 1; this.vz = 415; this.wingFlap = 1.0;
+      this.airFlapsLeft -= 1; this.vz = 420; this.wingFlap = 1.0; this.jumpBufferTimer = 0;
       if (sfx) sfx.playFlap();
       if (spawnFeathers) spawnFeathers(this.x, this.y - this.z, 4);
       return true;
     }
+    this.jumpBufferTimer = 0.12;
     return false;
   }
 
@@ -36,7 +39,7 @@ export class TurkeyPlayer {
     if (this.dashStamina < 0.30 || this.dashTimer > 0) return false;
     this.hiddenIn = null;
     this.dashStamina = Math.max(0, this.dashStamina - 0.34);
-    this.dashTimer = 0.25; this.invulnTimer = Math.max(this.invulnTimer, 0.24);
+    this.dashTimer = 0.25; this.invulnTimer = Math.max(this.invulnTimer, 0.25);
     this.emote = 'GOBBLE!!'; this.emoteTimer = 0.78;
     if (sfx) sfx.playGobble();
     if (spawnFeathers) spawnFeathers(this.x, this.y - this.z, 10);
@@ -59,7 +62,7 @@ export class TurkeyPlayer {
   takeHit(reason, sfx, spawnFeathers) {
     if (this.invulnTimer > 0) return false;
     this.hiddenIn = null; this.lives = Math.max(0, this.lives - 1);
-    this.invulnTimer = 1.6; this.vz = 325; this.vx = -this.facing * 185;
+    this.invulnTimer = 1.65; this.vz = 325; this.vx = -this.facing * 185;
     this.emote = 'SQUAWK!'; this.emoteTimer = 1.1;
     if (sfx) sfx.playHit();
     if (spawnFeathers) spawnFeathers(this.x, this.y - this.z, 16);
@@ -67,11 +70,13 @@ export class TurkeyPlayer {
     return true;
   }
 
-  update(dt, input, stage, spawnFeathers, mods = null) {
+  update(dt, input, stage, spawnFeathers, mods = null, sfx = null) {
     const speedMult = mods?.speedMult || 1;
     const dashRegen = (mods?.dashRegenMult || 1) * 0.30;
     if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
     if (this.speedBoostTimer > 0) this.speedBoostTimer = Math.max(0, this.speedBoostTimer - dt);
+    if (this.jumpBufferTimer > 0) this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt);
+    if (this.z <= 2) this.coyoteTimer = 0.09; else if (this.coyoteTimer > 0) this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
     if (this.emoteTimer > 0) { this.emoteTimer = Math.max(0, this.emoteTimer - dt); if (this.emoteTimer === 0) this.emote = ''; }
 
     this.nearHideSpot = null;
@@ -92,11 +97,11 @@ export class TurkeyPlayer {
       }
     }
 
-    let maxSpeed = 290 * speedMult * (mods?.windBoost || 1);
-    if (this.speedBoostTimer > 0) maxSpeed = 372 * speedMult * (mods?.windBoost || 1);
+    let maxSpeed = 294 * speedMult * (mods?.windBoost || 1);
+    if (this.speedBoostTimer > 0) maxSpeed = 376 * speedMult * (mods?.windBoost || 1);
     if (this.inGravy) maxSpeed *= 0.56;
     if (this.dashTimer > 0) {
-      this.dashTimer = Math.max(0, this.dashTimer - dt); maxSpeed = 540 * speedMult;
+      this.dashTimer = Math.max(0, this.dashTimer - dt); maxSpeed = 545 * speedMult;
       if (Math.random() < 0.55 && spawnFeathers) spawnFeathers(this.x - this.facing * 12, this.y - this.z, 1);
     } else {
       this.dashStamina = Math.min(1, this.dashStamina + dt * dashRegen);
@@ -107,20 +112,23 @@ export class TurkeyPlayer {
     let ty = mag > 0.01 ? (input.my / mag) * maxSpeed : 0;
     if (this.dashTimer > 0 && mag < 0.01) tx = this.facing * maxSpeed;
 
-    const accel = 1 - Math.exp(-dt * 16);
+    const accel = 1 - Math.exp(-dt * 17);
     this.vx += (tx - this.vx) * accel; this.vy += (ty - this.vy) * accel;
     if (Math.abs(this.vx) > 12) this.facing = this.vx >= 0 ? 1 : -1;
 
     if (this.z > 0 || this.vz > 0) {
-      this.vz -= (input.jumpHeld && this.vz < 0 ? 760 : 1280) * dt;
+      this.vz -= (input.jumpHeld && this.vz < 0 ? 740 : 1280) * dt;
       this.z += this.vz * dt;
-      if (this.z <= 0) { this.z = 0; this.vz = 0; this.airFlapsLeft = mods?.doubleJump ? 1 : 0; }
+      if (this.z <= 0) {
+        this.z = 0; this.vz = 0; this.airFlapsLeft = mods?.doubleJump ? 1 : 0;
+        if (this.jumpBufferTimer > 0) this.triggerJump(sfx, mods, spawnFeathers);
+      }
     }
 
     let finalX = Math.max(54, Math.min(stage.length - 40, this.x + this.vx * dt));
     let finalY = Math.max(176, Math.min(WORLD_HEIGHT - 102, this.y + this.vy * dt));
     for (const ob of stage.obstacles) {
-      if (this.z > 34 && (ob.kind === 'fence' || ob.kind === 'pumpkin-cart')) continue;
+      if (this.z > 32 && (ob.kind === 'fence' || ob.kind === 'pumpkin-cart')) continue;
       const hw = ob.w * 0.5 + this.radius, hh = ob.h * 0.5 + this.radius;
       const dx = finalX - ob.x, dy = finalY - ob.y;
       if (Math.abs(dx) < hw && Math.abs(dy) < hh) {
